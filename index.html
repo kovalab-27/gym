@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Тренировки</title>
+<title>Gym</title>
 <meta name="claude:search" content="Тёмное мобильное приложение тренировок с анатомической картой мышц спереди и сзади, мужской и женской фигурой. Записываешь упражнение, подходы, повторения и вес, и мышцы окрашиваются по восстановлению или по нагрузке за неделю. Есть история, справочник упражнений, сохранение и загрузка копии. Похоже на фитнес-трекер или журнал силовых тренировок.">
 <meta name="description" content="Карта мышц и журнал тренировок: какие мышцы нагружены и сколько восстанавливаются.">
 <meta name="theme-color" content="#0e0f13">
@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Тренировки">
+<meta name="apple-mobile-web-app-title" content="Gym">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -161,6 +161,32 @@ pre{white-space:pre-wrap;font-size:11.5px;color:var(--mut);margin:8px 0 0}
 .seg label{display:block;text-align:center;padding:9px;border-radius:9px;cursor:pointer;font-weight:800;position:relative;font-size:14px}
 .seg input{position:absolute;opacity:0;pointer-events:none}
 .seg label:has(input:checked){background:var(--surf);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.seg4 label{font-size:13px;padding:9px 4px}
+details.tech summary{font-weight:800;cursor:pointer}
+details.tech .steps{margin-top:8px}
+.ex button.gh{background:var(--surf);color:var(--ink)}
+.mchip.cm i{background:var(--surf);box-shadow:inset 0 0 0 2px var(--mut)}
+.mchip.cm.r05{box-shadow:inset 0 0 0 2px #ff9f0a}.mchip.cm.r05 i{background:#ff9f0a;box-shadow:none}
+.mchip.cm.r1{box-shadow:inset 0 0 0 2px #ff453a}.mchip.cm.r1 i{background:#ff453a;box-shadow:none}
+.xpb{height:10px;border-radius:5px;background:var(--fill);overflow:hidden}
+.xpb i{display:block;height:100%;background:linear-gradient(90deg,#0a84ff,#bf5af2);border-radius:5px}
+.dl{font-size:11px;font-weight:800}.dl.up{color:#32d74b}.dl.dn{color:#ff6b61}
+.cal{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.cal i{aspect-ratio:1;border-radius:5px;background:var(--fill)}
+.cal i.c1{background:#5a3a1a}.cal i.c2{background:#b8620a}.cal i.c3{background:#ff9f0a}
+.chart{width:100%;height:auto;display:block}
+.chart text{fill:var(--mut);font-size:10px}
+.chart .ln{fill:none;stroke:#0a84ff;stroke-width:2.5;stroke-linejoin:round}
+.chart circle{fill:#ff9f0a}
+.bdg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.bdg div{background:var(--fill);border-radius:14px;padding:10px;display:grid;gap:2px;opacity:.45}
+.bdg div.ok{opacity:1;box-shadow:inset 0 0 0 2px #ffd60a}
+.bdg b{font-size:13.5px}.bdg small{font-size:11.5px;color:var(--mut)}
+.confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60}
+.cel{position:fixed;left:50%;top:max(16px,env(safe-area-inset-top,0px));transform:translate(-50%,-140%);z-index:61;background:linear-gradient(135deg,#2a1f05,#3a2a0a);box-shadow:0 8px 30px rgba(0,0,0,.5),inset 0 0 0 2px #ffd60a;border-radius:16px;padding:10px 16px;display:grid;gap:2px;text-align:center;min-width:240px;max-width:92vw;transition:transform .45s cubic-bezier(.2,1.4,.4,1)}
+.cel.show{transform:translate(-50%,0)}
+.cel b{color:#ffd60a;font-size:16px}.cel span{font-size:13px;color:var(--ink)}
+.hd h1{cursor:default;user-select:none;-webkit-user-select:none}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,30px);opacity:0;background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:10px;transition:transform .25s,opacity .25s;z-index:30;max-width:calc(100% - 32px);pointer-events:none;font-weight:600;font-size:14px;min-height:48px}
 .toast.show{transform:translate(-50%,0);opacity:1;pointer-events:auto}
 .toast button{border:0;background:transparent;color:var(--acc);font-weight:800;min-height:36px;padding:0 10px;white-space:nowrap}
@@ -172,7 +198,7 @@ pre{white-space:pre-wrap;font-size:11.5px;color:var(--mut);margin:8px 0 0}
 <body>
 <div id="app">
  <header class="hd">
-  <div class="hr"><div><small id="hSmall">Восстановление мышц</small><h1>Тренировки</h1></div><button class="tbtn" data-a="pick">+ Записать</button></div>
+  <div class="hr"><div><small id="hSmall">Восстановление мышц</small><h1>Gym</h1></div><button class="tbtn" data-a="pick">+ Записать</button></div>
   <nav class="tseg" id="sub" aria-label="Разделы"></nav>
  </header>
  <main id="body"><noscript><p class="mutd" style="margin:16px">Для работы приложения нужен включённый JavaScript.</p></noscript></main>
@@ -181,6 +207,8 @@ pre{white-space:pre-wrap;font-size:11.5px;color:var(--mut);margin:8px 0 0}
 <div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tBtn" hidden></button></div>
 <input type="file" id="fileIn" accept=".json,application/json,text/plain" hidden>
 <script src="anatomy.js"></script>
+<script src="data.js"></script>
+<script src="features.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

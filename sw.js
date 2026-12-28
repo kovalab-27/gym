@@ -1,9 +1,9 @@
-/* Офлайн-кэш приложения «Тренировки».
+/* Офлайн-кэш приложения Gym. Префикс кэша trenirovki- оставлен ради совместимости со старыми версиями.
    При выкладке новой версии поменяй VERSION, иначе телефоны продолжат показывать старую. */
-const VERSION = '1.0.1';
+const VERSION = '2.0.0';
 const CACHE = 'trenirovki-' + VERSION;
 const ASSETS = [
-  './', 'index.html', 'app.js', 'anatomy.js', 'manifest.webmanifest',
+  './', 'index.html', 'app.js', 'anatomy.js', 'data.js', 'features.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png', 'icons/favicon-32.png'
 ];

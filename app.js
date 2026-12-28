@@ -1,7 +1,7 @@
 /* Тренировки: карта мышц и журнал. Данные хранятся только на устройстве (localStorage).
    Рисунок мышц: react-native-body-highlighter, (c) 2022 ELABBASSI Hicham, MIT. Полный текст лицензии в anatomy.js и index.html. */
 'use strict';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 
 /* ---------- helpers ---------- */
 const MG = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
@@ -101,7 +101,8 @@ function loadDB() {
 }
 let DB = loadDB();
 const FIRST = !DB;
-if (!DB) DB = {v:1, profile:{name:'', sex:'m'}, workouts:demoSet(), ui:{}};
+if (!DB) DB = {v:1, profile:{name:'', sex:'m'}, workouts:[], ui:{}};
+DB.workouts = (DB.workouts || []).filter(w => !w.demo);
 DB.profile = Object.assign({name:'', sex:'m'}, DB.profile || {});
 DB.ui = Object.assign({view:'front', mode:'rec', closed:['!tdemo'], hideInstall:false}, DB.ui || {});
 let persistAsked = false, saveWarned = false;
@@ -206,15 +207,13 @@ function renderMap(el) {
   const st = mState(), ws = DB.workouts, demoN = ws.filter(w => w.demo).length;
   const sum = {red:0, orange:0, green:0, gray:0}; for (const m in MUS) sum[st[m].lvl]++;
   el.innerHTML = installNote() +
-    (demoN && ws.length > demoN ? '' : demoN ? '<div class="note"><span>Сейчас на карте демо-тренировки за 10 дней, чтобы было видно, как окрашиваются мышцы. Когда начнёшь записывать свои, демо можно убрать.</span><div class="nr"><button data-a="pick">Записать свою</button><button class="gh" data-a="undemo">Убрать демо</button></div></div>' : '') +
     '<div class="trow">' + seg('sex', T.sex, [['m','Мужчина'],['f','Женщина']]) + seg('view', T.view, [['front','Спереди'],['back','Сзади']]) + '</div>' +
     '<div class="trow">' + seg('mode', T.mode, [['rec','Восстановление'],['vol','Нагрузка за 7 дней']]) + '</div>' +
     '<div class="bodyw" id="bodyw">' + bodySvg(st) + '</div>' + legend() +
     '<p class="mutd" style="margin:4px 16px 0">Нажми на мышцу, чтобы увидеть упражнения. Мелкие мышцы удобнее открыть из списка ниже.</p>' +
-    (!ws.length ? '<div class="empty"><b>Пока нет ни одной тренировки.</b><span class="mutd" style="margin:0">Запиши первую или загрузи демо за 10 дней, чтобы посмотреть, как окрашивается карта.</span><div class="acts"><button class="btn" data-a="pick">Записать</button><button class="btn gh" data-a="reset" data-go="1">Загрузить демо</button></div></div>' : '') +
+    (!ws.length ? '<div class="empty"><b>Пока нет ни одной тренировки.</b><span class="mutd" style="margin:0">Запиши первую, и мышцы на карте окрасятся.</span><div class="acts"><button class="btn" data-a="pick">Записать</button></div></div>' : '') +
     '<div class="sumrow">' + ['red','orange','green','gray'].map(l => '<div><i style="background:' + LV[l].c + '"></i><b>' + sum[l] + '</b><span>' + LV[l].t.toLowerCase() + '</span></div>').join('') + '</div>' +
     GROUPS.map(([g, ms], gi) => card('tg' + gi, g, ms.filter(m => st[m].lvl === 'red').length + ' только что нагружены из ' + ms.length, '<div class="mchips">' + ms.map(m => { const s = st[m], c = zoneFill(s); return '<button class="mchip" data-a="mus" data-m="' + m + '"><i style="background:' + c.f + '"></i><b>' + MUS[m] + '</b><small>' + (T.mode === 'vol' ? (s.wk ? fmt(Math.round(s.wk)) : '0') : (s.last ? ago(s.days) : 'не было')) + '</small></button>'; }).join('') + '</div>')).join('') +
-    card('!tdemo', 'Демо-данные', demoN ? 'сейчас в истории ' + demoN + ' демо-' + plural(demoN, 'запись', 'записи', 'записей') : 'демо-записей нет', '<p class="mutd" style="margin:0 0 10px">Демо — придуманные тренировки за 10 дней, чтобы карта сразу была разноцветной. «Убрать демо» оставит только твои записи. «Сбросить всё и вернуть демо» удалит все записи, и твои тоже.</p><div class="acts"><button class="btn gh" data-a="undemo">Убрать демо</button><button class="btn warn" data-a="reset">Сбросить всё и вернуть демо</button></div>') +
     '<p class="foot">Рисунок мышц основан на открытом наборе react-native-body-highlighter (MIT).</p>';
 }
 
@@ -333,7 +332,7 @@ function openWelcome() {
     '<p style="margin:0">Записывай упражнения, а карта мышц покажет, что нагружено и что уже восстановилось.</p>' +
     '<label class="f">Как тебя зовут (по желанию)<input type="text" id="wName" maxlength="30" autocomplete="off" enterkeyhint="done" value="' + esc(DB.profile.name) + '"></label>' +
     '<div class="f">Какую фигуру показывать<div class="seg"><label><input type="radio" name="wSex" value="m"' + (T.sex !== 'f' ? ' checked' : '') + '>Мужчина</label><label><input type="radio" name="wSex" value="f"' + (T.sex === 'f' ? ' checked' : '') + '>Женщина</label></div></div>' +
-    '<p class="mutd" style="margin:0">Записи хранятся только на этом телефоне. Сейчас на карте демо-тренировки, их можно убрать одной кнопкой.' + (isIOS && !isStandalone() ? ' Совет: сначала поставь приложение на экран «Домой» (Поделиться → На экран „Домой“) и пользуйся уже оттуда: записи из Safari туда не переносятся.' : '') + '</p>' +
+    '<p class="mutd" style="margin:0">Записи хранятся только на этом телефоне.' + (isIOS && !isStandalone() ? ' Совет: сначала поставь приложение на экран «Домой» (Поделиться → На экран „Домой“) и пользуйся уже оттуда: записи из Safari туда не переносятся.' : '') + '</p>' +
     '<button class="btn" data-a="welcome">Начать</button>', 'welcome');
 }
 

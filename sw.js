@@ -1,6 +1,6 @@
 /* Офлайн-кэш приложения «Тренировки».
    При выкладке новой версии поменяй VERSION, иначе телефоны продолжат показывать старую. */
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const CACHE = 'trenirovki-' + VERSION;
 const ASSETS = [
   './', 'index.html', 'app.js', 'anatomy.js', 'manifest.webmanifest',

@@ -1,7 +1,7 @@
 /* Gym: карта мышц и журнал. Данные хранятся только на устройстве (localStorage).
    Рисунок мышц: react-native-body-highlighter, (c) 2022 ELABBASSI Hicham, MIT. Полный текст лицензии в anatomy.js и index.html. */
 'use strict';
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.3.0';
 
 /* ---------- helpers ---------- */
 const MG = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
@@ -193,7 +193,7 @@ function bodySvg(st) {
 }
 function legend() {
   if (T.mode === 'vol') return '<div class="vleg"><span>0</span><i style="background:linear-gradient(90deg,' + VOL.map(([p, c]) => hex(c) + ' ' + p * 100 + '%').join(',') + ')"></i><span>20+ подходов</span></div><p class="mutd" style="margin:6px 16px 0">Рабочие подходы на мышцу за 7 дней: основной мышце упражнения засчитывается целый подход, вспомогательной половина. Для роста мышц по исследованиям обычно хватает 10–20 подходов в неделю.</p>';
-  return '<div class="tleg">' + Object.entries(LV).map(([k, v]) => '<div><i style="background:' + v.c + '"></i><span><b>' + v.t + '</b> · ' + v.d + '</span></div>').join('') + '</div><p class="mutd" style="margin:6px 16px 0">Цвет — оценка восстановления: ноги и спина восстанавливаются около 3 суток, грудь и широчайшие около 2, мелкие мышцы около полутора. Больше подходов и работа до отказа удлиняют срок.</p>';
+  return '<div class="tleg">' + Object.entries(LV).map(([k, v]) => '<div><i style="background:' + v.c + '"></i><span><b>' + v.t + '</b> · ' + v.d + '</span></div>').join('') + '</div><p class="mutd" style="margin:6px 16px 0">Цвет — оценка восстановления: ноги и спина восстанавливаются около 3 суток, грудь и широчайшие около 2, мелкие мышцы около полутора. Больше подходов удлиняет срок.</p>';
 }
 
 /* ---------- render ---------- */
@@ -240,7 +240,7 @@ function renderHist(el) {
   }
   el.innerHTML = html + '<div style="height:12px"></div>';
 }
-const wCard = (w, me) => { const sp = splitOf(w); return '<div class="wk"><div class="t"><b>' + esc(w.name || (exById(w.ex) || {}).name || 'Упражнение') + '</b><button class="xs" data-a="wdel" data-id="' + esc(w.id) + '">Удалить</button></div><span class="mutd" style="margin:0">' + esc(w.sets) + ' × ' + esc(w.reps) + (+w.bw > 0 ? ' · свой вес' + (+w.weight > 0 ? ' + ' + esc(fmt(w.weight)) + ' кг' : '') : +w.weight > 0 ? ' × ' + esc(fmt(w.weight)) + ' кг' : '') + (w.rir ? ' · ' + rirOf(w.rir)[1].toLowerCase() : '') + '</span><div class="tags">' + Object.entries(sp).filter(([k]) => SHORT[k]).sort((a, b) => b[1] - a[1]).map(([k, v]) => '<span class="' + (k === me ? 'me' : '') + '">' + esc(SHORT[k]) + ' ' + v + '%</span>').join('') + '</div></div>'; };
+const wCard = (w, me) => { const sp = splitOf(w); return '<div class="wk"><div class="t"><b>' + esc(w.name || (exById(w.ex) || {}).name || 'Упражнение') + '</b><button class="xs" data-a="wdel" data-id="' + esc(w.id) + '">Удалить</button></div><span class="mutd" style="margin:0">' + esc(w.sets) + ' × ' + esc(w.reps) + (+w.bw > 0 ? ' · свой вес' + (+w.weight > 0 ? ' + ' + esc(fmt(w.weight)) + ' кг' : '') : +w.weight > 0 ? ' × ' + esc(fmt(w.weight)) + ' кг' : '') + '</span><div class="tags">' + Object.entries(sp).filter(([k]) => SHORT[k]).sort((a, b) => b[1] - a[1]).map(([k, v]) => '<span class="' + (k === me ? 'me' : '') + '">' + esc(SHORT[k]) + ' ' + v + '%</span>').join('') + '</div></div>'; };
 
 function renderMore(el) {
   const own = DB.workouts.filter(w => !w.demo).length, demo = DB.workouts.length - own;
@@ -262,7 +262,7 @@ function renderMore(el) {
       (backups().length ? '<p class="mutd" style="margin:0">Перед последним обновлением формата данных приложение сохранило резервную копию на этом телефоне.</p><div class="acts"><button class="btn gh" data-a="bkexport">Сохранить резервную копию в файл</button></div>' : '') +
       '<div class="acts"><button class="btn warn" data-a="wipe">Удалить все записи</button></div></div></div>' +
     '<div class="card"><div class="chh"><h2>О приложении</h2><small>Версия ' + APP_VERSION + '</small></div><div class="cb sh">' +
-      '<p class="mutd" style="margin:0">Как считается: у каждого упражнения есть основные мышцы (целый подход), вспомогательные (половина подхода) и стабилизаторы (четверть). Это подход из исследований о подсчёте объёма. Восстановление — оценка по обзорам: ноги и спина около 72 часов, грудь и широчайшие около 48, мелкие мышцы около 36; отказ и много подходов удлиняют срок. Рекорды считаются по формуле Эпли. Источники в файле SOURCES.md на странице приложения.</p>' +
+      '<p class="mutd" style="margin:0">Как считается: у каждого упражнения есть основные мышцы (целый подход), вспомогательные (половина подхода) и стабилизаторы (четверть). Это подход из исследований о подсчёте объёма. Восстановление — оценка по обзорам: ноги и спина около 72 часов, грудь и широчайшие около 48, мелкие мышцы около 36; много подходов удлиняет срок. Рекорды считаются по формуле Эпли. Источники в файле SOURCES.md на странице приложения.</p>' +
       '<div class="acts"><button class="btn gh" data-a="whatsnew">Что нового в версии ' + APP_VERSION + '</button></div>' +
       '<details><summary>Лицензия рисунка мышц (MIT)</summary><pre>' + esc('Рисунок мышц основан на react-native-body-highlighter.\n\n' + LICENSE) + '</pre></details></div></div>';
 }
@@ -303,10 +303,9 @@ function openMuscle(m) {
     (s.hist.length ? '<div><div class="mutd" style="margin:0 0 6px;font-weight:700">Последние тренировки</div>' + s.hist.slice(0, 5).map(w => { const d = parse(w.date); return '<div class="hday" style="padding:6px 2px 4px">' + d.getDate() + ' ' + MG[d.getMonth()] + '</div>' + wCard(w, m); }).join('') + '</div>' : ''), 'mus');
 }
 function openPicker(qs) {
-  const q = (qs || '').toLowerCase().trim();
-  const list = EXERCISES.filter(e => !q || e.name.toLowerCase().includes(q) || Object.keys(e.m).some(k => MUS[k].toLowerCase().includes(q) || SHORT[k].includes(q)));
-  if (T.sheet === 'pick' && $('pkList')) { $('pkList').innerHTML = pkRows(list, q); return; }
-  openSheet('<h3>Записать тренировку</h3><label class="f">Поиск по упражнению или мышце<input type="text" id="wSearch" autocomplete="off" placeholder="например, жим или дельта" value="' + esc(qs || '') + '"></label><div class="acts"><button class="btn" data-a="voice">' + (window.VMIC || '') + 'Надиктовать</button><button class="btn gh" data-a="cnew">+ Своё упражнение</button></div><div class="exl" id="pkList">' + pkRows(list, q) + '</div>', 'pick');
+  openExChooser({title: 'Записать тренировку', q: qs || '', back: 'Закрыть', own: true,
+    top: '<div class="acts"><button class="btn" data-a="voice">' + (window.VMIC || '') + 'Надиктовать</button><button class="btn gh" data-a="cnew">+ Своё упражнение</button></div>',
+    onPick: id => openLog(id), onBack: () => closeSheet()});
 }
 const pkRow = e => '<button class="pk" data-a="log" data-ex="' + e.id + '"><b>' + esc(e.name) + '</b><span>' + splitTxt(e.split, null) + '</span></button>';
 const pkRows = (list, q) => {
@@ -320,18 +319,18 @@ function openLog(exId) {
   const prev = DB.workouts.filter(w => w.ex === e.id).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0))[0];
   const stp = (id, label, v, st) => '<div class="frow"><span>' + label + '</span><div class="stp"><button data-a="step" data-f="' + id + '" data-n="-' + st + '" aria-label="Меньше">−</button><input type="number" inputmode="decimal" id="' + id + '" value="' + v + '" aria-label="' + label + '"><button data-a="step" data-f="' + id + '" data-n="' + st + '" aria-label="Больше">+</button></div></div>';
   const rir = prev && prev.rir ? prev.rir : '12', tech = techOf(e.id), best = typeof bestOf === 'function' ? bestOf(e.id) : null;
-  openSheet('<h3>Запись тренировки</h3><label class="f">Упражнение<select id="wEx">' + EX_CATS.concat(['Свои упражнения']).map(c => { const xs = EXERCISES.filter(x => x.cat === c); return xs.length ? '<optgroup label="' + esc(c) + '">' + xs.map(x => '<option value="' + x.id + '"' + (x.id === e.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</optgroup>' : ''; }).join('') + '</select></label>' +
+  openSheet('<h3>Запись тренировки</h3><div class="f">Упражнение<button class="vexb" data-a="wexpick"><span>' + esc(e.name) + '</span>' + chev() + '</button><input type="hidden" id="wEx" value="' + e.id + '"></div>' +
     (tech ? '<details class="tech"><summary>Техника и частые ошибки</summary><ol class="steps">' + tech.s.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol><p class="mutd" style="margin:6px 0 0"><b>Ошибки:</b> ' + tech.e.map(esc).join('; ') + '.</p></details>' : '') +
     '<div class="fbox">' + stp('wSets', 'Подходы', prev ? prev.sets : 3, 1) + stp('wReps', 'Повторения', prev ? prev.reps : 8, 1) + stp('wWeight', e.bw ? 'Доп. вес, кг' : 'Вес, кг', prev ? prev.weight : 0, 2.5) + '</div>' +
-    '<div class="f">Запас повторов в последнем подходе<div class="seg seg4">' + RIRS.map(r => '<label><input type="radio" name="wRir" value="' + r[0] + '"' + (r[0] === rir ? ' checked' : '') + '>' + r[1] + '</label>').join('') + '</div></div>' +
     '<label class="f">Дата<input type="date" id="wDate" value="' + todayK() + '" max="' + todayK() + '"></label>' +
     '<div><div class="mutd" style="margin:0 0 6px;font-weight:700">Куда пойдёт нагрузка</div><div id="wPrev"></div></div>' +
-    '<p class="mutd" style="margin:0">' + (e.bw ? 'Упражнение с собственным весом: в объём идёт ' + Math.round(e.bw * 100) + '% твоего веса (' + fmt(bodyKg()) + ' кг, меняется в «Ещё → Профиль») плюс доп. вес.' : 'Запас повторов — сколько ещё повторов ты мог бы сделать в последнем подходе.') + (best ? ' Твой рекорд: ' + fmt(best.w) + ' кг × ' + best.r + ', расчётный максимум ' + fmt(best.e) + ' кг.' : '') + '</p>' +
+    '<p class="mutd" style="margin:0">' + (e.bw ? 'Упражнение с собственным весом: в объём идёт ' + Math.round(e.bw * 100) + '% твоего веса (' + fmt(bodyKg()) + ' кг, меняется в «Ещё → Профиль») плюс доп. вес.' : '') + (best ? ' Твой рекорд: ' + fmt(best.w) + ' кг × ' + best.r + ', расчётный максимум ' + fmt(best.e) + ' кг.' : '') + '</p>' +
     '<div class="acts"><button class="btn gh" data-a="close">Отмена</button><button class="btn" data-a="wsave">Сохранить</button></div>', 'log');
   logPreview();
 }
 const num = id => Number(String(($(id) || {}).value || '').replace(',', '.')) || 0;
-const curRir = () => (document.querySelector('input[name=wRir]:checked') || {}).value || '12';
+/* Запас повторов в записи больше не спрашиваем (2.3.0): новые записи получают обычное «1–2 в запасе», старые записи сохраняют своё значение и учитываются в расчёте. */
+const curRir = () => '12';
 function logPreview() {
   const p = $('wPrev'); if (!p) return;
   const e = exById($('wEx').value); if (!e) return;

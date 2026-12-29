@@ -42,7 +42,8 @@ const VP = (() => {
     bench_spoto: ['спото', 'спото пресс'], bench_larsen: ['ларсен', 'жим ларсена'], floor_press: ['жим с пола'], pin_press: ['жим с бруска', 'жим с упоров', 'брусок'],
     incline_bench: ['жим на наклонной', 'наклонный жим', 'жим под углом', 'жим штанги под углом'], decline_bench: ['жим головой вниз', 'жим на обратной наклонной'],
     db_bench: ['жим гантелей', 'жим гантелей лежа', 'гантели лежа', 'жал гантели', 'жим гантелями'], incline_db: ['жим гантелей под углом', 'гантели на наклонной', 'жим гантелей на наклонной'],
-    machine_chest: ['жим в тренажере', 'жим от груди'], smith_bench: ['жим в смите', 'смит'],
+    machine_chest: ['жим в тренажере', 'жим от груди'],
+    hammer_chest: ['жим в хаммере', 'хаммер', 'жим хаммер', 'хаммер на грудь', 'жим в рычажном', 'рычажный жим', 'жим в хамере', 'хамер'], hammer_incline: ['хаммер под углом', 'жим в хаммере под углом', 'хаммер на наклоне', 'жим в хаммере на верх груди'], hammer_shoulder: ['хаммер вверх', 'жим в хаммере вверх', 'хаммер на плечи', 'жим в хаммере сидя', 'жим вверх в хаммере'], smith_bench: ['жим в смите', 'смит'],
     pushup: ['отжимания', 'отжимание', 'отжимания от пола', 'отжимался', 'отжималась'], pushup_knee: ['отжимания с колен'], dips: ['брусья', 'отжимания на брусьях', 'брусьях'],
     fly: ['разводка', 'разводка гантелей', 'разводка лежа'], cable_fly: ['кроссовер', 'сведение в кроссовере', 'сведения в кроссовере'], pec_deck: ['бабочка', 'бабочке'], pullover: ['пуловер'],
     ohp: ['армейский жим', 'армейка', 'жим стоя', 'жим над головой', 'жим штанги стоя', 'армейский'], push_press: ['швунг', 'жимовой швунг'],
@@ -54,7 +55,7 @@ const VP = (() => {
     lat_pulldown: ['верхний блок', 'тяга верхнего блока', 'вертикальная тяга', 'тяга верхнего', 'верхняя тяга'], close_pulldown: ['верхний блок узким', 'тяга верхнего блока узким'],
     straight_arm: ['пуловер на блоке'], row: ['тяга в наклоне', 'тяга штанги в наклоне', 'тяга штанги к поясу', 'тяга к поясу'], pendlay: ['пендли', 'тяга пендли'],
     db_row: ['тяга гантели', 'тяга гантели в наклоне', 'тяга гантели одной рукой'], cable_row: ['нижний блок', 'тяга нижнего блока', 'горизонтальная тяга', 'горизонтальный блок', 'тяга горизонтального блока'],
-    tbar_row: ['т гриф', 'т-гриф', 'тяга т грифа', 'тяга т-грифа'], chest_row: ['тяга с упором', 'тяга с упором грудью'], machine_row: ['тяга в тренажере', 'рычажная тяга'], inverted_row: ['австралийские', 'австралийские подтягивания'],
+    tbar_row: ['т гриф', 'т-гриф', 'тяга т грифа', 'тяга т-грифа'], chest_row: ['тяга с упором', 'тяга с упором грудью'], machine_row: ['тяга в тренажере', 'рычажная тяга', 'тяга в хаммере', 'хаммер тяга'], inverted_row: ['австралийские', 'австралийские подтягивания'],
     deadlift: ['становая', 'становая тяга', 'тяга', 'тянул', 'тянула', 'тянули', 'становуха', 'становую', 'становой', 'классическая тяга', 'тяга классика', 'классика'], sumo: ['сумо', 'тяга сумо', 'становая сумо'],
     deadlift_pause: ['тяга с паузой', 'становая с паузой'], deficit_dl: ['тяга с дефицитом', 'тяга с подставки', 'дефицит', 'становая с дефицитом'], block_pull: ['тяга с плинтов', 'с плинтов', 'тяга с блоков', 'плинты'],
     trap_bar: ['трэп гриф', 'трэп-гриф', 'трап гриф', 'трап-гриф', 'тяга в трэп грифе', 'трэпбар'], rdl: ['румынская тяга', 'румынка', 'румынская', 'румынскую'], sldl: ['тяга на прямых ногах', 'мертвая тяга', 'мертвую тягу', 'мертвая'],
@@ -68,7 +69,7 @@ const VP = (() => {
     leg_ext: ['разгибания ног', 'разгибание ног', 'разгибания ног сидя'], leg_curl: ['сгибания ног', 'сгибание ног', 'бицепс бедра', 'сгибания ног лежа'], seated_leg_curl: ['сгибания ног сидя'], nordic: ['нордические', 'нордик'],
     abduction: ['отведение ног', 'разведение ног', 'отведения'], adduction: ['сведение ног', 'сведения ног'], calf_raise: ['икры', 'подъем на носки', 'на носки', 'носки', 'икроножные'], seated_calf: ['икры сидя', 'носки сидя'],
     curl: ['бицепс', 'штанга на бицепс', 'подъем штанги на бицепс', 'сгибания со штангой', 'бицуха'], db_curl: ['гантели на бицепс', 'бицепс с гантелями', 'сгибания с гантелями'], preacher: ['скотт', 'скамья скотта', 'бицепс на скотте'],
-    cable_curl: ['бицепс на блоке'], hammer: ['молотки', 'молоток', 'хаммер', 'молотки с гантелями'], reverse_curl: ['обратный хват на бицепс', 'сгибания обратным хватом'],
+    cable_curl: ['бицепс на блоке'], hammer: ['молотки', 'молоток', 'молотки с гантелями', 'молотки на бицепс'], reverse_curl: ['обратный хват на бицепс', 'сгибания обратным хватом'],
     pushdown: ['трицепс на блоке', 'разгибания на блоке', 'разгибание на блоке', 'трицепс', 'канат на трицепс'], overhead_ext: ['разгибания из-за головы', 'трицепс из-за головы', 'разгибание из-за головы'],
     french: ['французский жим', 'француз', 'французский'], jm_press: ['джей эм', 'jm', 'jm жим', 'джейэм'], farmer: ['фермер', 'прогулка фермера', 'фермерская прогулка', 'фермерская'], dead_hang: ['вис', 'вис на турнике'],
     crunch: ['скручивания', 'пресс', 'скручивание'], cable_crunch: ['скручивания на блоке', 'молитва'], leg_raise: ['подъем ног', 'подъемы ног', 'подъем ног в висе'], ab_wheel: ['ролик', 'ролик для пресса'],
@@ -98,17 +99,19 @@ const VP = (() => {
     if (IDX && IDX_SRC === exs) return IDX;
     IDX_SRC = exs;
     IDX = exs.map((e, i) => ({e, i, vs: [...(SYN[e.id] || []), e.name].map(words).filter(v => v.length)}));
+    IDX.vocab = [...new Set(IDX.flatMap(x => x.vs.flat()))];
     return IDX;
   }
   /* Лучшее упражнение для слов Q. used — упражнения, которые человек уже записывал: при равенстве им приоритет. */
   function match(Q, exs, used) {
     if (!Q.length) return null;
     let best = null;
-    for (const x of index(exs)) {
+    const ix = index(exs), Qc = Q.filter(a => ix.vocab.some(b => tm(a, b))), qlen = Qc.length || Q.length; /* слова вроде «дошёл», «с блином» не снижают уверенность */
+    for (const x of ix) {
       for (const V of x.vs) {
         const r = score(Q, V); if (!r.qn) continue;
         const s = r.s + (used && used.has(x.e.id) ? .3 : 0) + (x.e.custom ? .2 : 0);
-        if (!best || s > best.s + 1e-9 || (Math.abs(s - best.s) < 1e-9 && x.i < best.i)) best = {e: x.e, s, i: x.i, conf: r.qn / Q.length, full: r.vn === r.vl};
+        if (!best || s > best.s + 1e-9 || (Math.abs(s - best.s) < 1e-9 && x.i < best.i)) best = {e: x.e, s, i: x.i, conf: Math.min(1, r.qn / qlen), full: r.vn === r.vl};
       }
     }
     return best && best.s > 0 ? best : null;
@@ -296,10 +299,11 @@ const VP = (() => {
       e.m = full; outE.push(e);
     }
     const rows = [], left = [];
-    for (const e of outE) {
-      const ex = e.m ? e.m.e : null, kind = kindOf(ex), name = e.names.join(' ');
+    outE.forEach((e, gi) => {
+      /* слова совпали меньше чем на две трети — не подставляем упражнение молча, а предлагаем выбрать */
+      const weak = e.m && e.m.conf < .6, ex = e.m && !weak ? e.m.e : null, kind = kindOf(ex), name = e.names.join(' ');
       const src = e.src.join(' ').replace(/\s+([.,;:!?])/g, '$1').replace(/\n/g, ' ').trim();
-      if (!ex && !e.groups.length) { if (name) left.push(name); continue; }
+      if (!ex && !weak && !e.groups.length) { if (name) left.push(name); return; }
       const gs = [];
       for (const G of e.groups) {
         const a = assign(G.nums, kind);
@@ -323,13 +327,20 @@ const VP = (() => {
         const fl = r.fl;
         if (r.r == null) fl.r = 'missing';
         if (r.w == null) { if (kind !== 'bw' && kind !== 'core') fl.w = 'missing'; r.w = 0; }
-        if (!ex) fl.ex = 'missing'; else if (e.m.conf < .67 || !e.m.full && e.m.conf < 1) fl.ex = 'guess';
-        rows.push({ex: ex ? ex.id : '', heard: name, src, w: r.w, r: r.r, s: r.s, rir: r.rir || null, fl});
+        if (!ex) fl.ex = 'missing'; else if (!e.m.full && e.m.conf < 1) fl.ex = 'guess';
+        rows.push({ex: ex ? ex.id : '', sug: weak ? e.m.e.id : '', heard: name, src, w: r.w, r: r.r, s: r.s, rir: r.rir || null, fl, g: gi});
       }
-    }
+    });
     return {rows, left, date: sp.date};
   }
-  return {parse, match, words, tokens, SYN};
+  /* несколько лучших упражнений для поиска: нечёткое совпадение по словам и синонимам */
+  function rank(q, exs, k) {
+    const Q = words(q); if (!Q.length) return [];
+    const out = [];
+    for (const x of index(exs)) { let b = null; for (const V of x.vs) { const r = score(Q, V); if (r.qn && (!b || r.s > b)) b = r.s; } if (b != null && b > 0) out.push([b, x.i, x.e]); }
+    return out.sort((a, c) => c[0] - a[0] || a[1] - c[1]).slice(0, k || 8).map(x => x[2]);
+  }
+  return {parse, match, rank, words, tokens, norm, SYN};
 })();
 if (typeof module !== 'undefined') module.exports = VP;
 
@@ -359,7 +370,7 @@ if (typeof document !== 'undefined') {
         '<li>Разные подходы просто подряд: «сто на пять, сто десять на три».</li>' +
         '<li>Свой вес: «подтягивания десять, восемь, шесть» или «подтягивания плюс двадцать на пять».</li>' +
         '<li>«Ещё подход» добавит подход к предыдущему.</li>' +
-        '<li>«Вчера», «позавчера» или день недели поменяют дату. «До отказа» или «два в запасе» — запас повторов.</li>' +
+        '<li>«Вчера», «позавчера» или день недели поменяют дату.</li>' +
       '</ul></details>' +
       '<div class="acts"><button class="btn gh" data-a="close">Отмена</button><button class="btn" data-a="vparse">Разобрать</button></div>', 'voice');
   };
@@ -383,13 +394,20 @@ if (typeof document !== 'undefined') {
     try {
       const r = new SR(); r.lang = 'ru-RU'; r.continuous = true; r.interimResults = true;
       let got = false;
+      const base = (($('vTxt') || {}).value || '').trim(), N = x => VP.norm(x).replace(/[^a-zа-я0-9]+/g, ' ').trim();
+      /* Текст собираем заново из всех результатов: Safari на iPhone иногда повторяет уже сказанное целиком, такие повторы отбрасываем */
       r.onresult = ev => {
-        const ta = $('vTxt'); if (!ta) return; got = true; interim = '';
-        for (let i = ev.resultIndex; i < ev.results.length; i++) {
-          const t = ev.results[i][0].transcript.trim();
-          if (ev.results[i].isFinal) { if (t) ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + t; } else interim += t + ' ';
+        const ta = $('vTxt'); if (!ta) return; got = true;
+        const parts = []; let inter = '';
+        for (let i = 0; i < ev.results.length; i++) {
+          const t = String(ev.results[i][0].transcript || '').trim(); if (!t) continue;
+          if (ev.results[i].isFinal) { const l = parts[parts.length - 1]; if (l && N(t).startsWith(N(l))) parts[parts.length - 1] = t; else if (!(l && N(l).endsWith(N(t)))) parts.push(t); }
+          else inter = inter ? inter + ' ' + t : t;
         }
-        T.vText = ta.value; stat('Слушаю… ' + (interim ? '<i>' + esc(interim.trim()) + '</i>' : 'Нажми на микрофон ещё раз, чтобы остановить.'), true);
+        let txt = parts.join(' ');
+        if (inter && !N(txt).endsWith(N(inter))) txt = txt && N(inter).startsWith(N(txt)) ? inter : (txt ? txt + ' ' : '') + inter;
+        ta.value = (base ? base + ' ' : '') + txt; T.vText = ta.value;
+        stat('Слушаю… Нажми на микрофон ещё раз, чтобы остановить.', true);
       };
       r.onerror = ev => {
         if (rec !== r) return; rec = null; micState(false);
@@ -397,7 +415,7 @@ if (typeof document !== 'undefined') {
         if (e === 'no-speech' || e === 'aborted') { stat(''); return; }
         keyboardWay(e === 'not-allowed' || e === 'service-not-allowed' ? 'Браузер не дал доступ к микрофону.' : 'Распознавание браузера не включилось.');
       };
-      r.onend = () => { if (rec !== r) return; rec = null; micState(false); const ta = $('vTxt'); if (interim && ta) { ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + interim.trim(); T.vText = ta.value; } interim = ''; stat(got ? 'Записал. Можно нажать «Разобрать» или надиктовать ещё.' : ''); };
+      r.onend = () => { if (rec !== r) return; rec = null; micState(false); stat(got ? 'Записал. Можно нажать «Разобрать» или надиктовать ещё.' : ''); };
       r.start(); rec = r; micState(true); stat('Слушаю… Говори, потом нажми на микрофон ещё раз, чтобы остановить.', true);
     } catch (e) { rec = null; micState(false); keyboardWay('Распознавание браузера не включилось.'); }
   }
@@ -412,37 +430,95 @@ if (typeof document !== 'undefined') {
     if (T.vDate > todayK()) T.vDate = todayK();
     openReview();
   }
-  const HINT = {ex: {missing: 'Не понял, какое это упражнение, выбери из списка.', guess: 'Не уверен в упражнении, проверь.'}, r: {missing: 'Не услышал повторы.'}, w: {missing: 'Не услышал вес.'}, s: {assumed: 'Подходы не назвал, поставил 1.'}};
-  function rowHtml(r, i) {
-    const e = exById(r.ex), bw = e && +e.bw > 0, fl = r.fl || {};
-    const cls = f => fl[f] === 'missing' ? ' bad' : fl[f] ? ' guess' : '';
-    const inp = (f, label, v, mode) => '<label class="vn' + cls(f) + '"><span>' + label + '</span><input type="number" inputmode="' + mode + '" data-vi="' + i + '" data-vf="' + f + '" value="' + (v == null || (f === 'w' && !v && fl.w) ? '' : esc(v)) + '"></label>';
-    const hints = Object.keys(fl).map(f => HINT[f] && HINT[f][fl[f]]).filter(Boolean);
-    return '<div class="vrow">' +
-      '<div class="vsrc">' + (r.src ? 'Услышал: «' + esc(r.src) + '»' : '') + '</div>' +
-      '<select class="vsel' + cls('ex') + '" data-vi="' + i + '" data-vf="ex" aria-label="Упражнение">' + exOpts(r.ex) + '</select>' +
-      '<div class="vnums">' + inp('s', 'Подходы', r.s, 'numeric') + inp('r', 'Повторы', r.r, 'numeric') + inp('w', bw ? 'Доп. вес, кг' : 'Вес, кг', r.w, 'decimal') + '</div>' +
-      '<div class="vfoot"><select data-vi="' + i + '" data-vf="rir" aria-label="Запас повторов">' + RIRS.map(x => '<option value="' + x[0] + '"' + (x[0] === (r.rir || '12') ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select><button class="xs" data-a="vdel" data-i="' + i + '">Убрать</button></div>' +
+  /* ---------- выбор упражнения: поиск и группы мышц (общий для записи, надиктовки и проверки) ---------- */
+  const XG = [['all', 'Все'], ['chest', 'Грудь'], ['shoulders', 'Плечи'], ['back', 'Спина'], ['arms', 'Руки'], ['legs', 'Ноги'], ['core', 'Корпус'], ['cardio', 'Кардио'], ['own', 'Свои']];
+  const MG2 = {pecs: 'chest', serratus: 'chest', delt_front: 'shoulders', delt_side: 'shoulders', delt_rear: 'shoulders', traps_upper: 'back', traps_mid: 'back', lats: 'back', teres: 'back', infraspinatus: 'back', erectors: 'back', biceps: 'arms', triceps: 'arms', brachioradialis: 'arms', forearm_flex: 'arms', forearm_ext: 'arms', abs: 'core', obliques: 'core'};
+  const grpOfM = m => MG2[m] || 'legs';
+  const grpHas = (e, g) => g === 'all' || (g === 'own' ? !!e.custom : g === 'cardio' ? e.cat === 'Кардио и прыжки' : Object.keys(e.m).some(k => +e.m[k] >= 1 && grpOfM(k) === g));
+  const splitW = x => VP.norm(x).split(/[^a-zа-я0-9]+/).filter(Boolean);
+  function exSearch(q, g) {
+    const list = EXERCISES.filter(e => grpHas(e, g)), n = VP.norm(q).trim();
+    if (!n) return {list, fuzzy: false};
+    const toks = splitW(n), hit = [];
+    for (const e of list) {
+      const nw = splitW(e.name), sw = splitW((VP.SYN[e.id] || []).join(' ')), mw = splitW(Object.keys(e.m).filter(k => +e.m[k] >= .5 && MUS[k]).map(k => MUS[k] + ' ' + SHORT[k]).join(' '));
+      const all = nw.concat(sw, mw);
+      if (!toks.every(t => all.some(w => w.startsWith(t)))) continue;
+      const nm = VP.norm(e.name);
+      hit.push([(nm.startsWith(n) ? 6 : 0) + (nm.includes(n) ? 3 : 0) + 2 * toks.filter(t => nw.some(w => w.startsWith(t))).length + toks.filter(t => sw.some(w => w.startsWith(t))).length, e]);
+    }
+    if (hit.length) return {list: hit.sort((a, b) => b[0] - a[0]).map(x => x[1]), fuzzy: false};
+    return {list: VP.rank(q, list, 8), fuzzy: true};
+  }
+  const xRow = (e, cur) => '<button class="pk' + (e.id === cur ? ' cur' : '') + '" data-a="xpick" data-ex="' + e.id + '"><b>' + esc(e.name) + '</b><span>' + splitTxt(e.split, null) + '</span></button>';
+  function xListHtml() {
+    const x = T.xc, r = exSearch(x.q, x.g);
+    if (!r.list.length) return '<p class="mutd" style="margin:0">Ничего не нашлось.' + (x.g !== 'all' ? ' Попробуй группу «Все».' : '') + (x.own ? ' Можно добавить своё упражнение.' : '') + '</p>';
+    if (r.fuzzy) return '<p class="mutd" style="margin:0">Точно такого нет. Похожие:</p>' + r.list.map(e => xRow(e, x.cur)).join('');
+    if (x.q || x.g !== 'all') return r.list.map(e => xRow(e, x.cur)).join('');
+    const cats = [...new Set(r.list.map(e => e.cat))];
+    return cats.map(c => '<div class="mutd" style="margin:8px 2px 0;font-weight:800">' + esc(c) + '</div>' + r.list.filter(e => e.cat === c).map(e => xRow(e, x.cur)).join('')).join('');
+  }
+  const xChips = () => '<div class="xchips" id="xChips">' + XG.filter(([g]) => g !== 'own' || EXERCISES.some(e => e.custom)).map(([g, t]) => '<button data-a="xgrp" data-v="' + g + '" class="' + (T.xc.g === g ? 'on' : '') + '" aria-pressed="' + (T.xc.g === g) + '">' + t + '</button>').join('') + '</div>';
+  /* o: {title, cur, q, top (html над поиском), onPick(id), onBack(), back (подпись), own} */
+  window.openExChooser = function (o) {
+    T.xc = Object.assign({q: '', g: 'all', back: 'Назад'}, o);
+    openSheet('<h3>' + esc(T.xc.title || 'Выбери упражнение') + '</h3>' + (T.xc.top || '') +
+      '<input type="search" id="xSearch" class="xsearch" autocomplete="off" enterkeyhint="search" aria-label="Поиск упражнения" placeholder="Начни вводить: жим, присед, тяга, хаммер…" value="' + esc(T.xc.q) + '">' +
+      xChips() + '<div class="exl" id="xList">' + xListHtml() + '</div>' +
+      '<button class="btn gh" data-a="xback">' + esc(T.xc.back) + '</button>', 'xpick');
+  };
+  function xRefresh() { const l = $('xList'); if (l) l.innerHTML = xListHtml(); const c = $('xChips'); if (c) c.outerHTML = xChips(); }
+
+  /* ---------- экран проверки: одно упражнение — одна карточка со строками подходов ---------- */
+  const groupsOf = rows => { const gs = []; rows.forEach((r, i) => { let G = gs.find(x => x.g === r.g); if (!G) gs.push(G = {g: r.g, idx: []}); G.idx.push(i); }); return gs; };
+  function cardHtml(G) {
+    const rows = T.vRows, r0 = rows[G.idx[0]], e = exById(r0.ex), bw = e && +e.bw > 0, fl0 = r0.fl || {};
+    const exCls = !e ? ' bad' : fl0.ex === 'guess' ? ' guess' : '';
+    const sug = !e && r0.sug && exById(r0.sug);
+    const hints = [];
+    if (!e) hints.push(r0.heard ? 'Не нашёл «' + r0.heard + '» в справочнике, выбери упражнение.' : 'Выбери упражнение.');
+    else if (fl0.ex === 'guess') hints.push('Не уверен в упражнении, проверь.');
+    if (G.idx.some(i => (rows[i].fl || {}).r === 'missing')) hints.push('Не услышал повторы.');
+    if (G.idx.some(i => (rows[i].fl || {}).w === 'missing')) hints.push('Не услышал вес.');
+    if (G.idx.some(i => (rows[i].fl || {}).s === 'assumed')) hints.push('Где подходы не назвал, поставил 1.');
+    const inp = (i, f, mode) => { const r = rows[i], fl = r.fl || {}, v = r[f]; return '<input class="' + (fl[f] === 'missing' ? 'bad' : fl[f] ? 'guess' : '') + '" type="number" inputmode="' + mode + '" data-vi="' + i + '" data-vf="' + f + '" aria-label="' + ({w: 'Вес', r: 'Повторы', s: 'Подходы'})[f] + '" value="' + (v == null || (f === 'w' && !v && fl.w) ? '' : esc(v)) + '">'; };
+    return '<div class="vcard">' +
+      (r0.src ? '<div class="vsrc">Услышал: «' + esc(r0.src) + '»</div>' : '') +
+      '<button class="vexb' + exCls + '" data-a="vpick" data-g="' + G.g + '"><span>' + (e ? esc(e.name) : 'Выбрать упражнение') + '</span>' + chev() + '</button>' +
+      (sug ? '<button class="vsug" data-a="vsug" data-g="' + G.g + '">Может, «' + esc(sug.name) + '»? Нажми, чтобы выбрать</button>' : '') +
+      '<div class="vset vhead"><span>' + (bw ? 'Доп. вес, кг' : 'Вес, кг') + '</span><span>Повторы</span><span>Подходы</span><span></span></div>' +
+      G.idx.map(i => '<div class="vset">' + inp(i, 'w', 'decimal') + inp(i, 'r', 'numeric') + inp(i, 's', 'numeric') + '<button class="vx" data-a="vdelset" data-i="' + i + '" aria-label="Убрать строку">×</button></div>').join('') +
+      '<div class="vcf"><button class="xs" data-a="vaddset" data-g="' + G.g + '">+ ещё вес</button><button class="xs" data-a="vdelg" data-g="' + G.g + '">Убрать упражнение</button></div>' +
       (hints.length ? '<small class="vhint">' + esc(hints.join(' ')) + '</small>' : '') + '</div>';
   }
   function openReview() {
-    const rows = T.vRows || [], n = rows.length, y = T.sheet === 'vreview' ? $('pn').scrollTop : 0;
+    const rows = T.vRows || [], gs = groupsOf(rows), n = gs.length, y = T.sheet === 'vreview' ? $('pn').scrollTop : (T.vScroll || 0);
+    T.vScroll = 0;
     openSheet('<h3>Проверь, что я понял</h3>' +
       '<label class="f">Дата<input type="date" id="vDate" value="' + esc(T.vDate || todayK()) + '" max="' + todayK() + '"></label>' +
-      (n ? rows.map(rowHtml).join('') : '<p class="mutd" style="margin:0">Все строки убраны.</p>') +
-      (T.vLeft && T.vLeft.length ? '<div class="note amber" style="margin:0"><span><b>Это я не разобрал:</b> ' + esc(T.vLeft.map(x => '«' + x + '»').join(', ')) + '. Если там было что-то важное, поправь текст или добавь вручную.</span></div>' : '') +
-      '<div class="acts"><button class="btn gh" data-a="vback">Исправить текст</button><button class="btn" data-a="vsave"' + (n ? '' : ' disabled') + '>Сохранить ' + n + ' ' + plural(n, 'запись', 'записи', 'записей') + '</button></div>', 'vreview');
+      (n ? gs.map(cardHtml).join('') : '<p class="mutd" style="margin:0">Все упражнения убраны.</p>') +
+      (T.vLeft && T.vLeft.length ? '<div class="note amber" style="margin:0"><span><b>Это я не разобрал:</b> ' + esc(T.vLeft.map(x => '«' + x + '»').join(', ')) + '. Если там было что-то важное, поправь текст.</span></div>' : '') +
+      '<div class="acts"><button class="btn gh" data-a="vback">Исправить текст</button><button class="btn" data-a="vsave"' + (n ? '' : ' disabled') + '>Сохранить ' + n + ' ' + plural(n, 'упражнение', 'упражнения', 'упражнений') + '</button></div>', 'vreview');
     if (y) $('pn').scrollTop = y;
   }
+  function setGroupEx(g, id) { (T.vRows || []).forEach(r => { if (r.g === g) { r.ex = id; r.sug = ''; if (r.fl) delete r.fl.ex; } }); }
   function saveRows() {
     const rows = T.vRows || [];
     let date = ($('vDate') || {}).value || todayK(); if (!okDate(date) || date > todayK()) date = todayK();
     const bad = rows.findIndex(r => !exById(r.ex) || !(Math.round(+r.s) >= 1) || !(Math.round(+r.r) >= 1));
-    if (bad >= 0) { const r = rows[bad]; r.fl = r.fl || {}; if (!exById(r.ex)) r.fl.ex = 'missing'; if (!(Math.round(+r.r) >= 1)) r.fl.r = 'missing'; openReview(); toast('В строке ' + (bad + 1) + ' не хватает ' + (!exById(r.ex) ? 'упражнения' : !(Math.round(+r.r) >= 1) ? 'повторов' : 'подходов')); return; }
+    if (bad >= 0) {
+      const r = rows[bad], e = exById(r.ex); r.fl = r.fl || {};
+      if (!(Math.round(+r.r) >= 1)) r.fl.r = 'missing'; if (!(Math.round(+r.s) >= 1)) r.fl.s = 'missing';
+      T.vDate = date; openReview();
+      toast(!e ? 'Выбери упражнение для «' + (r.heard || 'строки ' + (bad + 1)) + '»' : 'В «' + e.name + '» не хватает ' + (!(Math.round(+r.r) >= 1) ? 'повторов' : 'подходов'));
+      return;
+    }
     const t0 = Date.now(), added = []; let best = null;
     rows.forEach((r, i) => {
       const e = exById(r.ex);
-      const w = {id: 'w' + uid(), date, ex: e.id, name: e.name, sets: Math.round(+r.s), reps: Math.round(+r.r), weight: Math.max(0, +r.w || 0), split: {...e.split}, m: {...e.m}, rir: RIRS.some(x => x[0] === r.rir) ? r.rir : '12', bw: e.bw || 0, bwKg: e.bw ? bodyKg() : 0, createdAt: t0 + i};
+      /* запас повторов на экране не спрашиваем: ставим обычный «1–2 в запасе», он не меняет расчёт восстановления */
+      const w = {id: 'w' + uid(), date, ex: e.id, name: e.name, sets: Math.round(+r.s), reps: Math.round(+r.r), weight: Math.max(0, +r.w || 0), split: {...e.split}, m: {...e.m}, rir: '12', bw: e.bw || 0, bwKg: e.bw ? bodyKg() : 0, createdAt: t0 + i};
       const pr = prCheck(w); if (pr && (!best || pr.e - pr.prev > best.pr.e - best.pr.prev)) best = {w, pr};
       DB.workouts.push(w); added.push(w);
     });
@@ -451,8 +527,8 @@ if (typeof document !== 'undefined') {
     T.sub = 'map'; T.flash = [...new Set(added.flatMap(w => Object.keys(w.split)))];
     render(); window.scrollTo({top: 0, behavior: 'smooth'});
     clearTimeout(flashT); flashT = setTimeout(() => { T.flash = []; }, 1600);
-    const ids = new Set(added.map(w => w.id));
-    toast('Записано: ' + added.length + ' ' + plural(added.length, 'упражнение', 'упражнения', 'упражнений'), 'Отменить', () => { DB.workouts = DB.workouts.filter(x => !ids.has(x.id)); save(); render(); });
+    const ids = new Set(added.map(w => w.id)), nEx = new Set(added.map(w => w.ex)).size;
+    toast('Записано: ' + nEx + ' ' + plural(nEx, 'упражнение', 'упражнения', 'упражнений'), 'Отменить', () => { DB.workouts = DB.workouts.filter(x => !ids.has(x.id)); save(); render(); });
     afterSave(best ? best.w : added[added.length - 1], best ? best.pr : null);
   }
   document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-a=close]'); if (b && rec) stopRec(); }, true);
@@ -463,25 +539,36 @@ if (typeof document !== 'undefined') {
       case 'vmic': micTap(); break;
       case 'vparse': doParse(); break;
       case 'vback': openVoice(); break;
-      case 'vdel': { const i = +b.dataset.i; if (T.vRows) T.vRows.splice(i, 1); openReview(); break; }
+      case 'vpick': {
+        const g = +b.dataset.g, r0 = (T.vRows || []).find(r => r.g === g); if (!r0) return;
+        T.vDate = ($('vDate') || {}).value || T.vDate; T.vScroll = $('pn').scrollTop;
+        openExChooser({title: 'Какое это упражнение?', cur: r0.ex, q: r0.ex ? '' : (r0.heard || ''), back: 'Назад к проверке',
+          onPick: id => { setGroupEx(g, id); openReview(); }, onBack: () => openReview()});
+        break;
+      }
+      case 'vsug': { const g = +b.dataset.g, r0 = (T.vRows || []).find(r => r.g === g); if (r0 && r0.sug) { T.vDate = ($('vDate') || {}).value || T.vDate; setGroupEx(g, r0.sug); openReview(); } break; }
+      case 'vdelset': { const i = +b.dataset.i; if (T.vRows) T.vRows.splice(i, 1); openReview(); break; }
+      case 'vdelg': { const g = +b.dataset.g; if (T.vRows) T.vRows = T.vRows.filter(r => r.g !== g); openReview(); break; }
+      case 'vaddset': {
+        const g = +b.dataset.g, rows = T.vRows || [], last = rows.map((r, i) => r.g === g ? i : -1).filter(i => i >= 0).pop(); if (last == null) return;
+        const p = rows[last]; rows.splice(last + 1, 0, {ex: p.ex, sug: p.sug, heard: p.heard, src: '', w: p.w, r: p.r, s: 1, g, fl: {}});
+        openReview(); break;
+      }
       case 'vsave': saveRows(); break;
+      case 'xgrp': if (T.xc) { T.xc.g = b.dataset.v; xRefresh(); } break;
+      case 'xpick': if (T.xc && T.xc.onPick) T.xc.onPick(b.dataset.ex); break;
+      case 'xback': if (T.xc && T.xc.onBack) T.xc.onBack(); else closeSheet(); break;
+      case 'wexpick': { const cur = ($('wEx') || {}).value; openExChooser({cur, back: 'Назад', onPick: id => openLog(id), onBack: () => openLog(cur)}); break; }
     }
   };
   document.addEventListener('input', ev => {
     const el = ev.target;
     if (el.id === 'vTxt') { T.vText = el.value; return; }
+    if (el.id === 'xSearch' && T.xc) { T.xc.q = el.value; const l = $('xList'); if (l) l.innerHTML = xListHtml(); return; }
     if (el.dataset && el.dataset.vf && T.vRows) {
       const r = T.vRows[+el.dataset.vi], f = el.dataset.vf; if (!r) return;
-      if (f === 's' || f === 'r' || f === 'w') { r[f] = el.value === '' ? null : Number(String(el.value).replace(',', '.')); if (r.fl) delete r.fl[f]; const l = el.closest('.vn'); if (l) l.classList.remove('bad', 'guess'); }
+      if (f === 's' || f === 'r' || f === 'w') { r[f] = el.value === '' ? null : Number(String(el.value).replace(',', '.')); if (r.fl) delete r.fl[f]; el.classList.remove('bad', 'guess'); }
     }
   });
-  document.addEventListener('change', ev => {
-    const el = ev.target;
-    if (el.id === 'vDate') { T.vDate = el.value; return; }
-    if (el.dataset && el.dataset.vf && T.vRows) {
-      const r = T.vRows[+el.dataset.vi], f = el.dataset.vf; if (!r) return;
-      if (f === 'ex') { r.ex = el.value; if (r.fl) delete r.fl.ex; T.vDate = ($('vDate') || {}).value || T.vDate; openReview(); }
-      if (f === 'rir') r.rir = el.value;
-    }
-  });
+  document.addEventListener('change', ev => { if (ev.target.id === 'vDate') T.vDate = ev.target.value; });
 }

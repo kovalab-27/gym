@@ -340,12 +340,19 @@ if (typeof document !== 'undefined') {
   const vEx = () => EXERCISES;
   const usedSet = () => new Set(DB.workouts.map(w => w.ex));
   const exOpts = sel => '<option value=""' + (sel ? '' : ' selected') + '>— выбери упражнение —</option>' + EX_CATS.concat(['Свои упражнения']).map(c => { const xs = EXERCISES.filter(x => x.cat === c); return xs.length ? '<optgroup label="' + esc(c) + '">' + xs.map(x => '<option value="' + x.id + '"' + (x.id === sel ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</optgroup>' : ''; }).join('');
+  const MIC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>';
+  window.VMIC = MIC;
+  /* Своё распознавание браузера пробуем там, где оно есть. На iPhone в приложении с экрана «Домой» оно обычно не работает,
+     поэтому там кнопка сразу открывает клавиатуру и подсказывает нажать её микрофон: фокус на поле должен случиться в момент нажатия. */
+  const srUsable = () => !!SR && !(isIOS && isStandalone());
+  let interim = '';
   window.openVoice = function () {
     stopRec();
     openSheet('<h3>Надиктовать тренировку</h3>' +
-      '<p class="mutd" style="margin:0">Нажми на поле, потом на микрофон на клавиатуре и говори. Можно сразу несколько упражнений. Перед сохранением я покажу, что понял, и всё можно поправить.</p>' +
-      (SR ? '<button class="btn gh" data-a="vrec" id="vRecBtn">Говорить</button>' : '') +
-      '<label class="f">Что было на тренировке<textarea id="vTxt" class="vtxt" autocomplete="off" placeholder="Например: жим лёжа сто на пять, три подхода. Присед сто сорок на три. Подтягивания плюс двадцать на пять.">' + esc(T.vText || '') + '</textarea></label>' +
+      '<p class="mutd" style="margin:0">Нажми на микрофон и говори. Можно сразу несколько упражнений. Перед сохранением я покажу, что понял, и всё можно поправить.</p>' +
+      '<div class="vbox"><textarea id="vTxt" class="vtxt" autocomplete="off" aria-label="Что было на тренировке" placeholder="Нажми на микрофон справа и скажи, например: жим лёжа сто на пять, три подхода, присед сто сорок на три">' + esc(T.vText || '') + '</textarea>' +
+      '<button class="vmic" id="vMic" data-a="vmic" aria-label="Надиктовать голосом">' + MIC + '</button></div>' +
+      '<div class="vstat" id="vStat" aria-live="polite" hidden></div>' +
       '<details><summary>Как говорить, чтобы я понял</summary><ul class="steps">' +
         '<li>Сначала упражнение, потом вес и повторы: «жим лёжа сто на пять».</li>' +
         '<li>Подходы: «три подхода», «на три» в конце («сто на пять на три») или «три по восемь».</li>' +
@@ -355,18 +362,44 @@ if (typeof document !== 'undefined') {
         '<li>«Вчера», «позавчера» или день недели поменяют дату. «До отказа» или «два в запасе» — запас повторов.</li>' +
       '</ul></details>' +
       '<div class="acts"><button class="btn gh" data-a="close">Отмена</button><button class="btn" data-a="vparse">Разобрать</button></div>', 'voice');
-    const ta = $('vTxt'); if (ta && !T.vText) setTimeout(() => { try { ta.focus(); } catch (e) {} }, 350);
   };
-  function stopRec() { if (rec) { try { rec.stop(); } catch (e) {} rec = null; } const b = $('vRecBtn'); if (b) b.textContent = 'Говорить'; }
-  function toggleRec() {
+  function stat(html, rec) { const el = $('vStat'); if (!el) return; el.hidden = !html; el.innerHTML = html || ''; el.classList.toggle('on', !!rec); }
+  function micState(on) { const b = $('vMic'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'Остановить запись' : 'Надиктовать голосом'); } }
+  const KB_HINT = 'Нажми значок микрофона на клавиатуре (внизу, рядом с пробелом) и говори. Закончишь — нажми «Разобрать».';
+  function keyboardWay(why) {
+    const ta = $('vTxt'); if (ta) { try { ta.focus(); const n = ta.value.length; ta.setSelectionRange(n, n); } catch (e) {} }
+    stat((why ? esc(why) + ' ' : '') + esc(KB_HINT));
+  }
+  function stopRec() {
+    const was = !!rec;
+    if (rec) { const r = rec; rec = null; try { r.stop(); } catch (e) {} }
+    interim = ''; micState(false);
+    const el = $('vStat'), ta = $('vTxt');
+    if (el && el.classList.contains('on')) stat(was && ta && ta.value.trim() ? 'Записал. Можно нажать «Разобрать» или надиктовать ещё.' : '');
+  }
+  function micTap() {
     if (rec) { stopRec(); return; }
+    if (!srUsable()) { keyboardWay(''); return; }
     try {
-      rec = new SR(); rec.lang = 'ru-RU'; rec.continuous = true; rec.interimResults = false;
-      rec.onresult = ev => { const ta = $('vTxt'); if (!ta) return; for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) { ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + ev.results[i][0].transcript.trim(); } T.vText = ta.value; };
-      rec.onerror = ev => { const no = ev && (ev.error === 'not-allowed' || ev.error === 'service-not-allowed'); stopRec(); toast(no ? 'Нет доступа к микрофону. Можно говорить через микрофон на клавиатуре' : 'Распознавание не включилось. Можно говорить через микрофон на клавиатуре'); };
-      rec.onend = () => { rec = null; const b = $('vRecBtn'); if (b) b.textContent = 'Говорить'; };
-      rec.start(); const b = $('vRecBtn'); if (b) b.textContent = 'Стоп';
-    } catch (e) { rec = null; toast('Распознавание не включилось. Можно говорить через микрофон на клавиатуре'); }
+      const r = new SR(); r.lang = 'ru-RU'; r.continuous = true; r.interimResults = true;
+      let got = false;
+      r.onresult = ev => {
+        const ta = $('vTxt'); if (!ta) return; got = true; interim = '';
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const t = ev.results[i][0].transcript.trim();
+          if (ev.results[i].isFinal) { if (t) ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + t; } else interim += t + ' ';
+        }
+        T.vText = ta.value; stat('Слушаю… ' + (interim ? '<i>' + esc(interim.trim()) + '</i>' : 'Нажми на микрофон ещё раз, чтобы остановить.'), true);
+      };
+      r.onerror = ev => {
+        if (rec !== r) return; rec = null; micState(false);
+        const e = ev && ev.error;
+        if (e === 'no-speech' || e === 'aborted') { stat(''); return; }
+        keyboardWay(e === 'not-allowed' || e === 'service-not-allowed' ? 'Браузер не дал доступ к микрофону.' : 'Распознавание браузера не включилось.');
+      };
+      r.onend = () => { if (rec !== r) return; rec = null; micState(false); const ta = $('vTxt'); if (interim && ta) { ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + interim.trim(); T.vText = ta.value; } interim = ''; stat(got ? 'Записал. Можно нажать «Разобрать» или надиктовать ещё.' : ''); };
+      r.start(); rec = r; micState(true); stat('Слушаю… Говори, потом нажми на микрофон ещё раз, чтобы остановить.', true);
+    } catch (e) { rec = null; micState(false); keyboardWay('Распознавание браузера не включилось.'); }
   }
   function doParse() {
     stopRec();
@@ -422,10 +455,12 @@ if (typeof document !== 'undefined') {
     toast('Записано: ' + added.length + ' ' + plural(added.length, 'упражнение', 'упражнения', 'упражнений'), 'Отменить', () => { DB.workouts = DB.workouts.filter(x => !ids.has(x.id)); save(); render(); });
     afterSave(best ? best.w : added[added.length - 1], best ? best.pr : null);
   }
+  document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-a=close]'); if (b && rec) stopRec(); }, true);
+  window.addEventListener('popstate', () => { if (rec) stopRec(); });
   window.voiceClick = function (a, b) {
     switch (a) {
       case 'voice': openVoice(); break;
-      case 'vrec': toggleRec(); break;
+      case 'vmic': micTap(); break;
       case 'vparse': doParse(); break;
       case 'vback': openVoice(); break;
       case 'vdel': { const i = +b.dataset.i; if (T.vRows) T.vRows.splice(i, 1); openReview(); break; }

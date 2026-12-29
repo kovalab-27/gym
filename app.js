@@ -1,7 +1,7 @@
 /* Gym: карта мышц и журнал. Данные хранятся только на устройстве (localStorage).
    Рисунок мышц: react-native-body-highlighter, (c) 2022 ELABBASSI Hicham, MIT. Полный текст лицензии в anatomy.js и index.html. */
 'use strict';
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.4.0';
 
 /* ---------- helpers ---------- */
 const MG = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
@@ -539,7 +539,8 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   const hadController = !!navigator.serviceWorker.controller;
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').then(reg => {
-      const offer = w => toast('Есть новая версия приложения', 'Обновить', () => w.postMessage('skip'));
+      /* Обновление ставится тихо: новая версия включается сама, без вопроса. */
+      const offer = w => w.postMessage('skip');
       if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
       reg.addEventListener('updatefound', () => {
         const w = reg.installing; if (!w) return;
@@ -547,8 +548,14 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       });
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
     }).catch(err => console.warn('service worker', err));
-    let reloading = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading || !hadController) return; reloading = true; location.reload(); });
+    /* Перезагружаемся в новую версию только когда ничего не открыто: сразу после запуска или когда человек вернулся в приложение. */
+    let reloading = false, pending = false;
+    const reloadNow = () => { if (reloading) return; reloading = true; location.reload(); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloading || !hadController) return;
+      if (!T.sheet && document.visibilityState === 'visible' && performance.now() < 8000) reloadNow(); else pending = true;
+    });
+    document.addEventListener('visibilitychange', () => { if (pending && document.visibilityState === 'visible' && !T.sheet) reloadNow(); });
   });
 }
 

@@ -1,11 +1,11 @@
 /* Офлайн-кэш приложения Gym. Префикс кэша trenirovki- оставлен ради совместимости со старыми версиями.
    При выкладке новой версии поменяй VERSION, иначе телефоны продолжат показывать старую. */
-const VERSION = '2.6.0';
+const VERSION = '2.7.0';
 const CACHE = 'trenirovki-' + VERSION;
 const ASSETS = [
   './', 'index.html', 'app.js', 'anatomy.js', 'data.js', 'features.js', 'voice.js', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  'icons/apple-touch-icon.png', 'icons/favicon-32.png'
+  'icons/icon-v2-192.png', 'icons/icon-v2-512.png', 'icons/icon-v2-maskable-512.png',
+  'icons/apple-touch-icon-v2.png', 'icons/favicon-v2-32.png'
 ];
 
 self.addEventListener('install', e => {

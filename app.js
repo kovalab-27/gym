@@ -1,7 +1,7 @@
 /* Gym: карта мышц и журнал. Данные хранятся только на устройстве (localStorage).
    Рисунок мышц: react-native-body-highlighter, (c) 2022 ELABBASSI Hicham, MIT. Полный текст лицензии в anatomy.js и index.html. */
 'use strict';
-const APP_VERSION = '2.6.0';
+const APP_VERSION = '2.7.0';
 
 /* ---------- helpers ---------- */
 const MG = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
@@ -118,7 +118,7 @@ function save() {
 }
 
 /* ---------- state ---------- */
-const T = {sex: DB.profile.sex === 'f' ? 'f' : 'm', view: DB.ui.view === 'back' ? 'back' : 'front', mode: DB.ui.mode === 'vol' ? 'vol' : 'rec', sub:'map', flash:[], selM:null, sheet:null, imp:null, day:null, dayView:'both', editId:null, histN:30};
+const T = {sex: DB.profile.sex === 'f' ? 'f' : 'm', view: DB.ui.view === 'back' ? 'back' : 'front', mode: DB.ui.mode === 'vol' ? 'vol' : 'rec', sub:'map', flash:[], selM:null, sheet:null, imp:null, day:null, editIds:null, lr:null, lrDirty:false, lrEx:null, histN:30};
 let flashT = 0, deferredInstall = null;
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
@@ -305,7 +305,7 @@ function renderDay() {
     '<div class="vleg"><span>1 подход</span><i style="background:linear-gradient(90deg,rgba(255,91,46,.28),#ff5b2e)"></i><span>' + DAY_HI + '+ на мышцу</span></div>' +
     '<p class="mutd" style="margin:6px 16px 0">Здесь только эта тренировка. Нажми на мышцу, чтобы увидеть, какие упражнения её нагрузили. Общее восстановление на вкладке «Карта».</p>' +
     '<div class="dstat"><div><b>' + D.exs.length + '</b><small>' + plural(D.exs.length, 'упражнение', 'упражнения', 'упражнений') + '</small></div><div><b>' + D.sets + '</b><small>' + plural(D.sets, 'подход', 'подхода', 'подходов') + '</small></div><div><b>' + (D.vol ? fmt(D.vol) : '—') + '</b><small>тоннаж, кг</small></div></div>' +
-    '<div class="grp"><div class="gt">Упражнения</div>' + D.exs.map(g => '<div class="dex"><div class="dexh"><b>' + esc(g.name) + '</b></div>' + g.ws.map(w => '<div class="dset"><span>' + esc(setTxt(w)) + '</span><button class="xs" data-a="wedit" data-id="' + esc(w.id) + '">Изменить</button><button class="xs" data-a="wdel" data-id="' + esc(w.id) + '">Удалить</button></div>').join('') + '</div>').join('') + '</div>' +
+    '<div class="grp"><div class="gt">Упражнения</div>' + D.exs.map(g => { let k = 0; return '<div class="dex"><div class="dexh"><b>' + esc(g.name) + (g.ws.find(w => w.scheme) ? ' <i class="sch">' + esc(schemeOf(g.ws.find(w => w.scheme).scheme)[1]) + '</i>' : '') + '</b><button class="xs" data-a="gedit" data-ids="' + esc(g.ws.map(w => w.id).join(',')) + '">Изменить</button></div>' + g.ws.map(w => { const a = k + 1; k += Math.max(1, +w.sets || 1); return '<div class="dset"><i>' + (a === k ? a : a + '–' + k) + '</i><span>' + esc(setTxt(w)) + '</span><button class="vx" data-a="wdel" data-id="' + esc(w.id) + '" aria-label="Удалить">×</button></div>'; }).join('') + '</div>'; }).join('') + '</div>' +
     '<div class="grp"><div class="gt">Мышцы в этой тренировке</div>' + mus.map(([m, e]) => '<button class="mrow" data-a="daymus" data-m="' + m + '"><span class="mn">' + esc(MUS[m]) + '</span><span class="pb"><i style="width:' + Math.round(Math.min(1, e / DAY_HI) * 100) + '%"></i></span><b>' + fmt(Math.round(e * 2) / 2) + ' п.</b></button>').join('') + '</div>' +
     '<div class="p16"><button class="btn gh" style="width:100%" data-a="dayadd">+ Добавить упражнение в этот день</button></div><div style="height:24px"></div>';
   el.hidden = false; document.body.classList.add('pushed');
@@ -361,7 +361,7 @@ function openSheet(html, type) {
 }
 function hideSheet() {
   if (!T.sheet) return;
-  T.sheet = null; T.imp = null; T.editId = null;
+  T.sheet = null; T.imp = null; T.editIds = null; T.lr = null; T.lrDirty = false; T.ls = ''; T.lsp = null;
   $('sheet').classList.remove('open'); $('sheet').setAttribute('aria-hidden', 'true');
   if (T.day && T.daySel) { T.daySel = null; renderDay(); }
   if (T.selM) { T.selM = null; const bw = $('bodyw'); if (bw) bw.innerHTML = bothSvg(mState()); }
@@ -399,61 +399,141 @@ const pkRows = (list, q) => {
   const cats = [...new Set(list.map(e => e.cat))];
   return cats.map(c => '<div class="mutd" style="margin:8px 2px 0;font-weight:800">' + esc(c) + '</div>' + list.filter(e => e.cat === c).map(pkRow).join('')).join('');
 };
-function openLog(exId, editId) {
-  if (editId) T.editId = editId;
-  const ed = T.editId ? DB.workouts.find(w => w.id === T.editId) : null;
+/* Запись упражнения: каждый подход — своя строка «вес × повторы» (2.7.0).
+   В базе одинаковые подходы подряд хранятся одной записью с полем sets, разные — отдельными записями одной даты, как и раньше,
+   поэтому старые записи, итоги, рекорды и карта мышц работают без переделки данных. */
+const expand = ws => { const out = []; for (const w of ws) for (let i = 0; i < Math.max(1, Math.min(20, +w.sets || 1)); i++) out.push({w: +w.weight > 0 ? +w.weight : 0, r: +w.reps || ''}); return out; };
+function lastRows(exId) {
+  const ws = DB.workouts.filter(w => w.ex === exId && okDate(w.date)); if (!ws.length) return null;
+  const d = ws.reduce((m, w) => w.date > m ? w.date : m, ''), day = ws.filter(w => w.date === d).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  return expand(day).slice(0, 12);
+}
+/* Схемы нагрузки (2.7.0): метка на упражнении и быстрое заполнение подходов. Необязательны, по умолчанию обычные подходы. */
+const SCHEMES = [
+  ['', 'Обычные', 'Одинаковые или любые подходы, как запишешь.'],
+  ['prog', 'Прогрессивная', 'Вес растёт от подхода к подходу, повторы те же.'],
+  ['pyr', 'Пирамида', 'Вес растёт, повторы падают, потом обратно вниз.'],
+  ['rpyr', 'Обратная пирамида', 'Сначала самый тяжёлый подход, дальше вес падает, повторы растут.'],
+  ['top', 'Топ-сет и бэк-офф', 'Один тяжёлый подход, потом подходы полегче.'],
+  ['drop', 'Дроп-сет', 'Подходы подряд без отдыха, каждый раз вес ниже.']
+];
+const schemeOf = k => SCHEMES.find(x => x[0] === k) || SCHEMES[0];
+const r25 = v => Math.max(0, Math.round(v * 2) / 2);
+/* p: {w, st, n, r, rs} — вес, шаг веса, подходов, повторы, шаг повторов */
+function fillScheme(k, p) {
+  const n = Math.max(1, Math.min(12, Math.round(p.n) || 1)), out = [], R = v => Math.max(1, Math.round(v));
+  if (k === 'prog') for (let i = 0; i < n; i++) out.push({w: r25(p.w + i * p.st), r: R(p.r)});
+  else if (k === 'pyr') { const up = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const j = i < up ? i : n - 1 - i; out.push({w: r25(p.w + j * p.st), r: R(p.r - j * p.rs)}); } }
+  else if (k === 'rpyr') for (let i = 0; i < n; i++) out.push({w: r25(p.w - i * p.st), r: R(p.r + i * p.rs)});
+  else if (k === 'top') { out.push({w: r25(p.w), r: R(p.r)}); for (let i = 1; i < n; i++) out.push({w: r25(p.w - p.st), r: R(p.r + p.rs)}); }
+  else if (k === 'drop') for (let i = 0; i < n; i++) out.push({w: r25(p.w - i * p.st), r: R(p.r)});
+  else for (let i = 0; i < n; i++) out.push({w: r25(p.w), r: R(p.r)});
+  return out;
+}
+function schemeDefaults(k) {
+  const rows = T.lr || [], ws = rows.map(x => numv(x.w) || 0), r0 = Math.round(numv((rows[0] || {}).r)) || 8;
+  const hi = Math.max(0, ...ws), lo = ws.length ? Math.min(...ws) : 0, st = hi >= 60 ? 10 : hi >= 20 ? 5 : 2.5;
+  const n = Math.max(k === 'drop' ? 3 : 4, rows.length);
+  if (k === 'prog' || k === 'pyr') return {w: lo || 20, st, n, r: r0, rs: k === 'pyr' ? 2 : 0};
+  if (k === 'top') return {w: hi || 60, st, n, r: Math.min(r0, 5), rs: 2};
+  return {w: hi || 40, st, n, r: r0, rs: k === 'rpyr' ? 2 : 0};
+}
+function schemeHtml() {
+  const k = T.ls || '', sc = schemeOf(k);
+  let h = '<div class="f">Схема нагрузки<div class="schips" data-noswipe>' + SCHEMES.map(([v, t]) => '<button class="' + (v === k ? 'on' : '') + '" data-a="lscheme" data-v="' + v + '" aria-pressed="' + (v === k) + '">' + t + '</button>').join('') + '</div></div><p class="mutd" style="margin:0">' + esc(sc[2]) + (k ? ' Схема не обязательна: это метка для истории, подходы можно поправить вручную.' : '') + '</p>';
+  if (k) {
+    const p = T.lsp || (T.lsp = schemeDefaults(k)), heavy = k === 'rpyr' || k === 'top' || k === 'drop';
+    const fld = (id, label, v, mode) => '<label><span>' + label + '</span><input type="number" inputmode="' + mode + '" id="' + id + '" value="' + esc(v) + '"></label>';
+    h += '<div class="sfill">' + fld('lsW', heavy ? 'Самый тяжёлый, кг' : 'Начальный вес, кг', p.w, 'decimal') + fld('lsSt', k === 'top' ? 'Бэк-офф легче на, кг' : 'Шаг веса, кг', p.st, 'decimal') + fld('lsN', 'Подходов', p.n, 'numeric') + fld('lsR', k === 'top' ? 'Повторы в топ-сете' : heavy && k === 'rpyr' ? 'Повторы в первом' : 'Повторы', p.r, 'numeric') +
+      (k === 'pyr' || k === 'rpyr' || k === 'top' ? fld('lsRs', k === 'top' ? 'В бэк-оффе повторов больше на' : k === 'pyr' ? 'Повторов меньше на шаг' : 'Повторов больше на шаг', p.rs, 'numeric') : '') +
+      '<button class="btn" data-a="lsfill">Заполнить подходы</button></div>';
+  }
+  return h;
+}
+/* editIds: записи одного упражнения за один день, которые правим вместе */
+function openLog(exId, editIds) {
+  if (editIds) { T.editIds = [].concat(editIds); T.lr = null; }
+  const ed = (T.editIds || []).map(id => DB.workouts.find(w => w.id === id)).filter(Boolean).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   const e = exById(exId) || EXERCISES[0];
-  const prev = ed || DB.workouts.filter(w => w.ex === e.id).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0))[0];
-  const stp = (id, label, v, st) => '<div class="frow"><span>' + label + '</span><div class="stp"><button data-a="step" data-f="' + id + '" data-n="-' + st + '" aria-label="Меньше">−</button><input type="number" inputmode="decimal" id="' + id + '" value="' + v + '" aria-label="' + label + '"><button data-a="step" data-f="' + id + '" data-n="' + st + '" aria-label="Больше">+</button></div></div>';
-  const rir = prev && prev.rir ? prev.rir : '12', tech = techOf(e.id), best = typeof bestOf === 'function' ? bestOf(e.id) : null;
-  const dDef = ed ? ed.date : T.logDate && okDate(T.logDate) ? T.logDate : todayK();
-  openSheet('<h3>' + (ed ? 'Изменить запись' : 'Запись тренировки') + '</h3><div class="f">Упражнение<button class="vexb" data-a="wexpick"><span>' + esc(e.name) + '</span>' + chev() + '</button><input type="hidden" id="wEx" value="' + e.id + '"></div>' +
+  if (!T.lr || (!T.lrDirty && T.lrEx !== e.id && !ed.length)) { T.lr = ed.length ? expand(ed) : lastRows(e.id) || [{w: 0, r: 8}, {w: 0, r: 8}, {w: 0, r: 8}]; T.lrDirty = false; T.ls = ed.length ? (schemeOf(ed[0].scheme)[0]) : ''; T.lsp = null; }
+  T.lrEx = e.id;
+  const tech = techOf(e.id), best = typeof bestOf === 'function' ? bestOf(e.id) : null;
+  const dDef = ed.length ? ed[0].date : T.logDate && okDate(T.logDate) ? T.logDate : todayK();
+  openSheet('<h3>' + (ed.length ? 'Изменить подходы' : 'Запись тренировки') + '</h3><div class="f">Упражнение<button class="vexb" data-a="wexpick"><span>' + esc(e.name) + '</span>' + chev() + '</button><input type="hidden" id="wEx" value="' + e.id + '"></div>' +
     (tech ? '<details class="tech"><summary>Техника и частые ошибки</summary><ol class="steps">' + tech.s.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol><p class="mutd" style="margin:6px 0 0"><b>Ошибки:</b> ' + tech.e.map(esc).join('; ') + '.</p></details>' : '') +
-    '<div class="fbox">' + stp('wSets', 'Подходы', prev ? prev.sets : 3, 1) + stp('wReps', 'Повторения', prev ? prev.reps : 8, 1) + stp('wWeight', e.bw ? 'Доп. вес, кг' : 'Вес, кг', prev ? prev.weight : 0, 2.5) + '</div>' +
+    '<div class="lbox"><div class="lrow lhd"><span></span><span>' + (e.bw ? 'Доп. вес, кг' : 'Вес, кг') + '</span><span></span><span>Повторы</span><span></span></div><div id="wRows"></div>' +
+    '<div class="lacts"><button class="btn gh" data-a="laddset">+ подход</button></div>' +
+    '<p class="mutd" style="margin:0">' + (ed.length ? 'Здесь все подходы этого упражнения за день.' : lastRows(e.id) ? 'Подставил подходы с прошлой тренировки.' : '') + ' Новый подход копирует предыдущий, поменяй в нём только то, что изменилось.</p></div>' +
+    '<div id="wScheme" class="sh">' + schemeHtml() + '</div>' +
     '<label class="f">Дата<input type="date" id="wDate" value="' + dDef + '" max="' + todayK() + '"></label>' +
     '<div><div class="mutd" style="margin:0 0 6px;font-weight:700">Куда пойдёт нагрузка</div><div id="wPrev"></div></div>' +
     '<p class="mutd" style="margin:0">' + (e.bw ? 'Упражнение с собственным весом: в объём идёт ' + Math.round(e.bw * 100) + '% твоего веса (' + fmt(bodyKg()) + ' кг, меняется в «Ещё → Профиль») плюс доп. вес.' : '') + (best ? ' Твой рекорд: ' + fmt(best.w) + ' кг × ' + best.r + ', расчётный максимум ' + fmt(best.e) + ' кг.' : '') + '</p>' +
     '<div class="acts"><button class="btn gh" data-a="close">Отмена</button><button class="btn" data-a="wsave">Сохранить</button></div>', 'log');
-  logPreview();
+  drawRows(); logPreview();
 }
-const num = id => Number(String(($(id) || {}).value || '').replace(',', '.')) || 0;
+function drawRows(focus) {
+  const el = $('wRows'); if (!el) return;
+  const n = T.lr.length;
+  el.innerHTML = T.lr.map((x, i) => '<div class="lrow"><b>' + (i + 1) + '</b><input type="number" inputmode="decimal" step="0.5" min="0" data-li="' + i + '" data-lf="w" value="' + esc(x.w) + '" aria-label="Подход ' + (i + 1) + ', вес"><span>×</span><input type="number" inputmode="numeric" min="1" data-li="' + i + '" data-lf="r" value="' + esc(x.r) + '" aria-label="Подход ' + (i + 1) + ', повторы"><button class="vx" data-a="ldelset" data-i="' + i + '" aria-label="Убрать подход ' + (i + 1) + '"' + (n < 2 ? ' disabled' : '') + '>×</button></div>').join('');
+  if (focus != null) { const f = el.querySelector('[data-li="' + focus + '"][data-lf="w"]'); if (f) f.focus(); }
+}
+const numv = v => Number(String(v ?? '').replace(',', '.'));
+const num = id => numv(($(id) || {}).value) || 0;
 /* Запас повторов в записи больше не спрашиваем (2.3.0): новые записи получают обычное «1–2 в запасе», старые записи сохраняют своё значение и учитываются в расчёте. */
 const curRir = () => '12';
 function logPreview() {
-  const p = $('wPrev'); if (!p) return;
+  const p = $('wPrev'); if (!p || !T.lr) return;
   const e = exById($('wEx').value); if (!e) return;
-  const kg = (e.bw ? e.bw * bodyKg() : 0) + num('wWeight'), L = num('wSets') * num('wReps') * (kg || 1), R = rirOf(curRir());
-  p.innerHTML = Object.entries(e.split).sort((a, b) => b[1] - a[1]).map(([k, v]) => '<div class="pv"><span>' + esc(MUS[k]) + '</span><span class="pb"><i style="width:' + v + '%"></i></span><b>' + fmt(Math.round(num('wSets') * e.m[k] * R[2] * 2) / 2) + ' п.</b></div>').join('') +
-    '<p class="mutd" style="margin:6px 0 0">Справа — сколько рабочих подходов засчитается мышце. Объём: ' + fmt(Math.round(L)) + ' кг·повт.</p>';
+  const n = T.lr.length, bwk = e.bw ? e.bw * bodyKg() : 0, R = rirOf(curRir());
+  const L = T.lr.reduce((t, x) => t + (Math.round(numv(x.r)) || 0) * ((bwk + (numv(x.w) || 0)) || 1), 0);
+  p.innerHTML = Object.entries(e.split).sort((a, b) => b[1] - a[1]).map(([k, v]) => '<div class="pv"><span>' + esc(MUS[k]) + '</span><span class="pb"><i style="width:' + v + '%"></i></span><b>' + fmt(Math.round(n * e.m[k] * R[2] * 2) / 2) + ' п.</b></div>').join('') +
+    '<p class="mutd" style="margin:6px 0 0">Справа — сколько рабочих подходов засчитается мышце. Подходов: ' + n + ', объём: ' + fmt(Math.round(L)) + ' кг·повт.</p>';
+}
+/* одинаковые подходы подряд — одна запись с числом подходов */
+function packRows(rows) {
+  const out = [];
+  for (const x of rows) { const p = out[out.length - 1]; if (p && p.w === x.w && p.r === x.r) p.s++; else out.push({w: x.w, r: x.r, s: 1}); }
+  return out;
 }
 function saveWorkout() {
-  const e = exById($('wEx').value); if (!e) return;
-  const sets = Math.round(num('wSets')), reps = Math.round(num('wReps')), weight = Math.max(0, num('wWeight'));
-  let date = $('wDate').value;
-  if (!(sets >= 1) || !(reps >= 1)) { toast('Нужно хотя бы 1 подход и 1 повторение'); return; }
-  if (!okDate(date) || date > todayK()) date = todayK();
-  const old = T.editId ? DB.workouts.find(x => x.id === T.editId) : null;
-  if (old) {
-    const before = {...old};
-    Object.assign(old, {date, ex:e.id, name:e.name, sets, reps, weight, split:{...e.split}, m:{...e.m}, bw:e.bw || 0, bwKg:e.bw ? (old.ex === e.id && old.bwKg ? old.bwKg : bodyKg()) : 0});
-    save(); T.editId = null; hideSheet(); if (history.state && history.state.sheet) history.back();
-    if (T.day && T.day !== date && !DB.workouts.some(x => x.date === T.day)) T.day = date;
-    render(); renderDay();
-    toast('Запись изменена', 'Отменить', () => { const x = DB.workouts.find(y => y.id === before.id); if (x) Object.assign(x, before); save(); render(); renderDay(); });
-    return;
+  const e = exById($('wEx').value); if (!e || !T.lr) return;
+  const rows = [];
+  for (const x of T.lr) {
+    const r = Math.round(numv(x.r)), w = Math.max(0, Math.round((numv(x.w) || 0) * 100) / 100);
+    if (!(r >= 1) || r > 300) { toast('В каждом подходе нужны повторения: от 1 до 300'); return; }
+    if (!(w <= 1000)) { toast('Проверь вес: слишком большой'); return; }
+    rows.push({w, r});
   }
-  const w = {id:'w' + uid(), date, ex:e.id, name:e.name, sets, reps, weight, split:{...e.split}, m:{...e.m}, rir:curRir(), bw:e.bw || 0, bwKg:e.bw ? bodyKg() : 0, createdAt:Date.now()};
-  const pr = prCheck(w);
-  DB.workouts.push(w); save();
+  if (!rows.length) { toast('Добавь хотя бы один подход'); return; }
+  let date = $('wDate').value;
+  if (!okDate(date) || date > todayK()) date = todayK();
+  const old = (T.editIds || []).map(id => DB.workouts.find(w => w.id === id)).filter(Boolean).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  const t0 = old.length ? (old[0].createdAt || Date.now()) : Date.now();
+  const bwKg = e.bw ? (old.length && old[0].ex === e.id && old[0].bwKg ? old[0].bwKg : bodyKg()) : 0;
+  const sch = schemeOf(T.ls)[0];
+  const news = packRows(rows).map((x, i) => Object.assign({id:'w' + uid() + i, date, ex:e.id, name:e.name, sets:x.s, reps:x.r, weight:x.w, split:{...e.split}, m:{...e.m}, rir: old.length ? (old[0].rir || curRir()) : curRir(), bw:e.bw || 0, bwKg, createdAt:t0 + i}, sch ? {scheme: sch} : {}));
+  const oldIds = new Set(old.map(w => w.id));
+  const keep = DB.workouts.filter(w => !oldIds.has(w.id));
+  let pr = null, prW = null;
+  if (!old.length) for (const w of news) { const x = prCheck(w); if (x && (!pr || x.e > pr.e)) { pr = x; prW = w; } }
+  DB.workouts = keep.concat(news); save();
+  T.editIds = null; T.lr = null; T.ls = ''; T.lsp = null;
   hideSheet(); if (history.state && history.state.sheet) history.back();
   T.logDate = null;
-  if (T.day) { if (T.day !== w.date) T.day = w.date; render(); renderDay(); toast('Записано: ' + e.name, 'Отменить', () => { DB.workouts = DB.workouts.filter(x => x.id !== w.id); save(); render(); renderDay(); }); afterSave(w, pr); return; }
+  const undo = () => { DB.workouts = DB.workouts.filter(x => !news.some(n => n.id === x.id)).concat(old); save(); render(); };
+  if (old.length) {
+    if (T.day && T.day !== date && !DB.workouts.some(x => x.date === T.day)) T.day = date;
+    render();
+    toast('Подходы изменены', 'Отменить', undo);
+    return;
+  }
+  const label = e.name + (rows.length > 1 ? ', ' + rows.length + ' ' + plural(rows.length, 'подход', 'подхода', 'подходов') : '');
+  if (T.day) { if (T.day !== date) T.day = date; render(); toast('Записано: ' + label, 'Отменить', undo); afterSave(prW || news[0], pr); return; }
   T.sub = 'map'; T.flash = Object.keys(e.split);
-  const top = Object.entries(e.split).sort((a, b) => b[1] - a[1])[0][0], vs = viewsOf(top);
   render(); window.scrollTo({top:0, behavior:'smooth'});
   clearTimeout(flashT); flashT = setTimeout(() => { T.flash = []; }, 1600);
-  toast('Записано: ' + e.name, 'Отменить', () => { DB.workouts = DB.workouts.filter(x => x.id !== w.id); save(); render(); });
-  afterSave(w, pr);
+  toast('Записано: ' + label, 'Отменить', undo);
+  afterSave(prW || news[0], pr);
 }
 function openWelcome() {
   DB.ui.welcomed = true; save();
@@ -497,7 +577,7 @@ function cleanW(w) {
   if (!Object.keys(split).length) return null;
   const e = exById(w.ex);
   const m = coefOf(w), rir = RIRS.some(r => r[0] === w.rir) ? w.rir : '12';
-  return {id:String(w.id || 'w' + uid()).slice(0, 48), date:w.date, ex:e ? e.id : String(w.ex || '').slice(0, 48), name:String(w.name || (e && e.name) || 'Упражнение').slice(0, 80), sets, reps, weight:Math.max(0, +w.weight || 0), split, m, rir, bw:Math.max(0, Math.min(1.5, +w.bw || (e ? e.bw : 0) || 0)), bwKg:Math.max(0, +w.bwKg || 0), createdAt:+w.createdAt || parse(w.date).getTime()};
+  return {id:String(w.id || 'w' + uid()).slice(0, 48), date:w.date, ex:e ? e.id : String(w.ex || '').slice(0, 48), name:String(w.name || (e && e.name) || 'Упражнение').slice(0, 80), sets, reps, weight:Math.max(0, +w.weight || 0), split, m, rir, bw:Math.max(0, Math.min(1.5, +w.bw || (e ? e.bw : 0) || 0)), bwKg:Math.max(0, +w.bwKg || 0), createdAt:+w.createdAt || parse(w.date).getTime(), ...(schemeOf(w.scheme)[0] ? {scheme: schemeOf(w.scheme)[0]} : {})};
 }
 function readImport(text) {
   let o;
@@ -562,7 +642,19 @@ document.addEventListener('click', ev => {
     case 'daymus': openDayMuscle(b.dataset.m); break;
     case 'dayadd': T.logDate = T.day; openPicker(''); break;
     case 'histmore': T.histN += 30; render(); break;
-    case 'wedit': { const w = DB.workouts.find(x => x.id === b.dataset.id); if (w) openLog(w.ex, w.id); break; }
+    case 'wedit': { const w = DB.workouts.find(x => x.id === b.dataset.id); if (w) openLog(w.ex, [w.id]); break; }
+    case 'gedit': { const ids = String(b.dataset.ids || '').split(',').filter(id => DB.workouts.some(x => x.id === id)); const w = DB.workouts.find(x => x.id === ids[0]); if (w) openLog(w.ex, ids); break; }
+    case 'lscheme': { T.ls = schemeOf(b.dataset.v)[0]; T.lsp = T.ls ? schemeDefaults(T.ls) : null; const el = $('wScheme'); if (el) el.innerHTML = schemeHtml(); break; }
+    case 'lsfill': {
+      if (!T.ls) return;
+      const p = {w: num('lsW'), st: num('lsSt'), n: num('lsN'), r: num('lsR'), rs: $('lsRs') ? num('lsRs') : 0};
+      if (!(p.n >= 1) || !(p.r >= 1)) { toast('Нужны хотя бы 1 подход и 1 повторение'); return; }
+      T.lsp = p; T.lr = fillScheme(T.ls, p); T.lrDirty = true; drawRows(); logPreview();
+      toast('Подходы заполнены по схеме «' + schemeOf(T.ls)[1] + '». Поправь, если что-то было иначе');
+      break;
+    }
+    case 'laddset': { if (!T.lr) return; const p = T.lr[T.lr.length - 1] || {w: 0, r: 8}; T.lr.push({w: p.w, r: p.r}); T.lrDirty = true; drawRows(T.lr.length - 1); logPreview(); break; }
+    case 'ldelset': { if (!T.lr || T.lr.length < 2) return; T.lr.splice(+b.dataset.i, 1); T.lrDirty = true; drawRows(); logPreview(); break; }
     case 'sex': setSex(b.dataset.v); render(); break;
     case 'view': setView(b.dataset.v); render(); break;
     case 'mode': T.mode = b.dataset.v; DB.ui.mode = T.mode; save(); render(); break;
@@ -571,7 +663,6 @@ document.addEventListener('click', ev => {
     case 'mus': openMuscle(b.dataset.m); break;
     case 'pick': T.logDate = null; openPicker(''); break;
     case 'log': openLog(b.dataset.ex); break;
-    case 'step': { const i = $(b.dataset.f); if (!i) return; const v = num(b.dataset.f) + Number(b.dataset.n); i.value = Math.max(0, Math.round(v * 10) / 10); logPreview(); break; }
     case 'wsave': saveWorkout(); break;
     case 'wdel': {
       if (!arm(b, 'Точно?')) return;
@@ -609,7 +700,7 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'wSearch') openPicker(e.target.value);
-  if (/^w(Sets|Reps|Weight)$/.test(e.target.id)) logPreview();
+  if (e.target.dataset && e.target.dataset.li != null && T.lr) { const x = T.lr[+e.target.dataset.li]; if (x) { x[e.target.dataset.lf] = e.target.value; T.lrDirty = true; logPreview(); } }
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'wEx') openLog(e.target.value);

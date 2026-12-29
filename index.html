@@ -17,8 +17,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-v2-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon-v2.png">
 <!--
 Рисунок мышц основан на react-native-body-highlighter.
 MIT License
@@ -315,6 +315,27 @@ body.pushed .tabs{display:none}
 .p16{padding:12px 12px 0}
 .hday{padding:16px 16px 8px;font-weight:800;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
 .card,.empty{box-shadow:none}
+.lbox{display:grid;gap:8px;background:var(--fill);border-radius:14px;padding:10px}
+.lrow{display:grid;grid-template-columns:26px minmax(0,1fr) 14px minmax(0,1fr) 40px;gap:6px;align-items:center}
+.lrow b{font-size:13px;color:var(--mut);text-align:center}
+.lrow span{color:var(--mut);text-align:center;font-weight:700}
+.lrow input{text-align:center;font-size:17px;font-weight:800;min-height:46px;border:0;border-radius:12px;background:var(--surf);width:100%}
+.lrow .vx{min-height:40px}
+.lrow .vx:disabled{opacity:.25}
+.lhd span{font-size:12px;font-weight:700;color:var(--mut)}
+.lacts{display:flex;gap:8px}
+.lacts .btn{flex:1;min-height:42px;background:var(--surf)}
+.dexh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.schips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.schips::-webkit-scrollbar{display:none}
+.schips button{flex:none;border:0;border-radius:999px;background:var(--fill);min-height:38px;padding:6px 12px;font-weight:700;font-size:13.5px;white-space:nowrap}
+.schips button.on{background:var(--acc);color:var(--onacc)}
+.sfill{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;background:var(--fill);border-radius:14px;padding:10px}
+.sfill label{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--mut)}
+.sfill input{font-size:16px;font-weight:800;min-height:42px;border:0;border-radius:10px;padding:6px 10px;background:var(--surf);width:100%;color:var(--ink)}
+.sfill .btn{grid-column:1/-1;min-height:44px}
+.dexh i.sch{font-style:normal;font-size:11.5px;font-weight:700;border-radius:8px;padding:2px 8px;margin-left:4px;background:color-mix(in srgb,var(--acc) 16%,var(--fill));vertical-align:2px}
+.dset i{font-style:normal;font-size:12px;font-weight:800;color:var(--mut);min-width:28px}
 </style>
 </head>
 <body>

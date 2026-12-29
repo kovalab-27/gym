@@ -582,7 +582,7 @@ if (typeof document !== 'undefined') {
       (sug ? '<button class="vsug" data-a="vsug" data-g="' + G.g + '">Может, «' + esc(sug.name) + '»? Нажми, чтобы выбрать</button>' : '') +
       '<div class="vset vhead"><span>' + (bw ? 'Доп. вес, кг' : 'Вес, кг') + '</span><span>Повторы</span><span>Подходы</span><span></span></div>' +
       G.idx.map(i => '<div class="vset">' + inp(i, 'w', 'decimal') + inp(i, 'r', 'numeric') + inp(i, 's', 'numeric') + '<button class="vx" data-a="vdelset" data-i="' + i + '" aria-label="Убрать строку">×</button></div>').join('') +
-      '<div class="vcf"><button class="xs" data-a="vaddset" data-g="' + G.g + '">+ ещё вес</button><button class="xs" data-a="vdelg" data-g="' + G.g + '">Убрать упражнение</button></div>' +
+      '<div class="vcf"><button class="xs" data-a="vaddset" data-g="' + G.g + '">+ подход</button><button class="xs" data-a="vdelg" data-g="' + G.g + '">Убрать упражнение</button></div>' +
       (hints.length ? '<small class="vhint">' + esc(hints.join(' ')) + '</small>' : '') + '</div>';
   }
   function openReview() {

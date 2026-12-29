@@ -206,6 +206,17 @@ details.tech .steps{margin-top:8px}
 .vstat .kbmic{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--fill);vertical-align:-7px;margin:0 2px}
 .vstat .kbmic svg{width:18px;height:18px}
 .vstat{font-size:14.5px}
+.vrecp{display:flex;align-items:center;gap:10px}
+.vrecp b{font-variant-numeric:tabular-nums;font-size:17px;min-width:42px}
+.vdot{width:12px;height:12px;border-radius:50%;background:#ff453a;flex:none;animation:vblink 1s ease-in-out infinite}
+.vlvl{flex:1;height:8px;border-radius:4px;background:var(--fill);overflow:hidden;min-width:30px}
+.vlvl i{display:block;height:100%;width:0;background:#ff453a;border-radius:4px;transition:width .12s}
+.vlive{flex:1;min-width:0;font-weight:600}
+.vrecp .btn{min-height:40px;padding:6px 14px;flex:none}
+.vrecp .vstop{background:#ff453a;color:#fff}
+.vstat small{display:block;margin-top:6px;color:var(--mut);font-size:12.5px}
+.vspin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid var(--mut);border-top-color:transparent;vertical-align:-2px;animation:vspin .8s linear infinite}
+@keyframes vspin{to{transform:rotate(360deg)}}
 .vmic.on{background:#ff453a;box-shadow:0 0 0 0 rgba(255,69,58,.6);animation:vpulse 1.4s ease-out infinite}
 @keyframes vpulse{0%{box-shadow:0 0 0 0 rgba(255,69,58,.55)}100%{box-shadow:0 0 0 16px rgba(255,69,58,0)}}
 .vstat{font-size:13.5px;color:var(--mut);background:var(--fill);border-radius:12px;padding:8px 12px}

@@ -354,16 +354,19 @@ if (typeof document !== 'undefined') {
   const MIC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>';
   window.VMIC = MIC;
   /* Два режима кнопки микрофона.
-     1) Распознавание браузера (Chrome на Android, Safari во вкладке): запись по кнопке, текст сразу появляется в поле.
-     2) Клавиатура: на iPhone в приложении с экрана «Домой» распознавание браузера обычно не работает, а если оно не запустилось
-        или запрещено, переходим сюда же. Кнопка тогда — <label> поля: нажатие само открывает клавиатуру (так надёжнее на iPhone),
-        а крупная подсказка показывает, где на клавиатуре микрофон. Диктовка клавиатуры сама показывает текст в поле по ходу речи. */
-  const kbOnly = () => !SR || (isIOS && isStandalone()) || !!(DB.ui && DB.ui.srOff);
+     1) Распознавание браузера (везде, где есть webkitSpeechRecognition, с 2.5.0 и в приложении с экрана «Домой» на iPhone):
+        запись по кнопке, текст сразу появляется в поле, «Стоп» и «Отмена». На iPhone ему нужны Siri и Диктовка.
+     2) Клавиатура: если распознавания нет. Кнопка тогда — <label> поля, нажатие само открывает клавиатуру,
+        а крупная подсказка показывает, где на клавиатуре микрофон. Если распознавание не запустилось, показываем ту же подсказку
+        с причиной, но ничего не запоминаем: следующее нажатие пробует снова. */
+  /* С версии 2.5.0 распознавание браузера пробуем везде, и в приложении с экрана «Домой» на iPhone тоже. Клавиатура — если его нет вовсе или оно не сработало. */
+  const kbOnly = () => !SR;
   let interim = '', wd = 0, quietT = 0;
   const micHtml = () => kbOnly()
     ? '<label for="vTxt" class="vmic" id="vMic" data-a="vmic" role="button" aria-label="Надиктовать голосом через клавиатуру">' + MIC + '</label>'
     : '<button class="vmic" id="vMic" data-a="vmic" aria-label="Надиктовать голосом">' + MIC + '</button>';
   window.openVoice = function () {
+    if (DB.ui && DB.ui.srOff) { delete DB.ui.srOff; save(); } /* старый запрет из 2.4.0 больше не нужен */
     stopRec();
     openSheet('<h3>Надиктовать тренировку</h3>' +
       '<p class="mutd" style="margin:0">Нажми на микрофон и говори. Можно сразу несколько упражнений. Перед сохранением я покажу, что понял, и всё можно поправить.</p>' +
@@ -389,19 +392,36 @@ if (typeof document !== 'undefined') {
     const x = $('vBox'); if (x) { x.classList.remove('kb'); void x.offsetWidth; x.classList.add('kb'); }
     stat((why ? '<b>' + esc(why) + '</b><br>' : '') + 'Открой клавиатуру, нажав на поле, и нажми на ней значок ' + KB_ICON + ' (внизу, рядом с пробелом). Говори, текст будет появляться в поле. Закончишь — нажми «Разобрать».', why ? 'err' : 'kb');
   }
-  /* распознавание браузера не заработало — дальше в этом приложении сразу клавиатура */
-  function srFailed(why) {
-    DB.ui.srOff = true; save();
-    const m = $('vMic'); if (m) m.outerHTML = micHtml();
-    keyboardWay(why);
+  /* Распознавание браузера не заработало: объясняем почему и ведём к микрофону клавиатуры.
+     Ничего не запоминаем: следующее нажатие на микрофон снова попробует распознавание (например, после включения Siri). */
+  const SIRI_HINT = 'На iPhone распознаванию в приложении нужны Siri и Диктовка: включи их в Настройки → Siri и в Настройки → Основные → Клавиатура → Диктовка, потом нажми на микрофон ещё раз.';
+  function srFailed(why, siri) {
+    keyboardWay(why + (siri && isIOS ? ' ' + SIRI_HINT : '') + ' Или надиктуй через клавиатуру:');
   }
+  let srT0 = 0, srTick = 0;
+  function srPanel() {
+    stat('<div class="vrecp"><span class="vdot"></span><b id="vTime">0:00</b><span class="vlive">Слушаю…</span>' +
+      '<button class="btn vstop" data-a="vstop">Стоп</button><button class="btn gh vcan" data-a="vcancel">Отмена</button></div>' +
+      '<small id="vRecHint">Говори, текст появляется в поле.</small>', 'rec');
+    srT0 = Date.now(); clearInterval(srTick);
+    srTick = setInterval(() => { const t = $('vTime'); if (!rec || !t) { clearInterval(srTick); return; } t.textContent = mmss((Date.now() - srT0) / 1000); }, 250);
+  }
+  const recHint = h => { const el = $('vRecHint'); if (el) el.textContent = h; };
   function stopRec() {
-    clearTimeout(wd); clearTimeout(quietT);
+    clearTimeout(wd); clearTimeout(quietT); clearInterval(srTick);
     const was = !!rec;
     if (rec) { const r = rec; rec = null; try { r.stop(); } catch (e) {} }
     interim = ''; micState('');
     const el = $('vStat'), ta = $('vTxt');
-    if (el && el.classList.contains('rec')) stat(was && ta && ta.value.trim() ? 'Записал. Можно нажать «Разобрать» или надиктовать ещё.' : '');
+    if (el && el.classList.contains('rec')) stat(was && ta && ta.value.trim() ? 'Готово, текст в поле. Проверь и нажми «Разобрать» или надиктуй ещё.' : '');
+  }
+  /* «Отмена»: останавливаем и возвращаем текст, каким он был до нажатия на микрофон */
+  function cancelRec() {
+    const r = rec; if (!r) return;
+    clearTimeout(wd); clearTimeout(quietT); clearInterval(srTick); rec = null;
+    try { r.abort ? r.abort() : r.stop(); } catch (e) {}
+    const ta = $('vTxt'); if (ta && r._base != null) { ta.value = r._base; T.vText = ta.value; }
+    micState(''); stat('Запись отменена.');
   }
   function micTap() {
     if (rec) { stopRec(); return; }
@@ -410,12 +430,16 @@ if (typeof document !== 'undefined') {
       const r = new SR(); r.lang = 'ru-RU'; r.continuous = true; r.interimResults = true;
       let got = false, started = false;
       const base = (($('vTxt') || {}).value || '').trim(), N = x => VP.norm(x).replace(/[^a-zа-я0-9]+/g, ' ').trim();
-      const listening = () => { if (rec !== r || started) return; started = true; clearTimeout(wd); micState('on'); stat('<b>Слушаю…</b> Говори, текст появится в поле. Нажми на красную кнопку, чтобы остановить.', 'rec');
-        quietT = setTimeout(() => { if (rec === r && !got) stat('<b>Слушаю, но пока не слышу речь.</b> Говори ближе к телефону. Если так и не появится текст, останови и нажми микрофон на клавиатуре.', 'rec'); }, 7000); };
+      r._base = ($('vTxt') || {}).value || '';
+      const listening = () => {
+        if (rec !== r || started) return; started = true; clearTimeout(wd); micState('on'); srPanel();
+        quietT = setTimeout(() => { if (rec === r && !got) recHint('Пока не слышу речь. Если говоришь, а текста нет, на iPhone это бывает со второй записи: закрой приложение смахиванием и открой снова. Или нажми «Отмена» и надиктуй через клавиатуру.'); }, 7000);
+      };
       r.onstart = listening; r.onaudiostart = listening;
       /* Текст собираем заново из всех результатов: Safari на iPhone иногда повторяет уже сказанное целиком, такие повторы отбрасываем */
       r.onresult = ev => {
         listening();
+        if (rec !== r) return;
         const ta = $('vTxt'); if (!ta) return; got = true; clearTimeout(quietT);
         const parts = []; let inter = '';
         for (let i = 0; i < ev.results.length; i++) {
@@ -426,23 +450,31 @@ if (typeof document !== 'undefined') {
         let txt = parts.join(' ');
         if (inter && !N(txt).endsWith(N(inter))) txt = txt && N(inter).startsWith(N(txt)) ? inter : (txt ? txt + ' ' : '') + inter;
         ta.value = (base ? base + ' ' : '') + txt; T.vText = ta.value; ta.scrollTop = ta.scrollHeight;
-        stat('<b>Слушаю…</b> Нажми на красную кнопку, чтобы остановить.', 'rec');
+        recHint('Говори дальше или нажми «Стоп».');
       };
       r.onerror = ev => {
-        if (rec !== r) return; rec = null; clearTimeout(wd); clearTimeout(quietT); micState('');
+        if (rec !== r) return; rec = null; clearTimeout(wd); clearTimeout(quietT); clearInterval(srTick); micState('');
         const e = ev && ev.error;
-        if (e === 'aborted') { stat(''); return; }
+        if (e === 'aborted') { stat(got ? 'Готово, текст в поле. Проверь и нажми «Разобрать».' : ''); return; }
         if (e === 'no-speech') { stat('Ничего не услышал. Нажми на микрофон ещё раз и говори.', 'err'); return; }
-        if (e === 'not-allowed') { srFailed('Нет доступа к микрофону для распознавания в браузере.'); return; }
-        srFailed('Распознавание речи в этом браузере не работает (' + (e || 'ошибка') + ').');
+        if (e === 'service-not-allowed') { srFailed('Распознавание речи на телефоне выключено (service-not-allowed).', true); return; }
+        if (e === 'not-allowed') { srFailed('Нет разрешения на микрофон или распознавание речи (not-allowed). Разреши их, когда телефон спросит, или в Настройки → Safari.', true); return; }
+        if (e === 'audio-capture') { srFailed('Микрофон не записывает (audio-capture). На iPhone это бывает со второй записи: закрой приложение смахиванием и открой снова.', false); return; }
+        if (e === 'network') { srFailed('Распознаванию нужен интернет (network).', false); return; }
+        srFailed('Распознавание речи не сработало (' + (e || 'ошибка') + ').', true);
       };
-      r.onend = () => { if (rec !== r) return; rec = null; clearTimeout(wd); clearTimeout(quietT); micState(''); if (!started) { srFailed('Распознавание речи в этом браузере не запустилось.'); return; } stat(got ? 'Записал. Можно нажать «Разобрать» или надиктовать ещё.' : 'Ничего не услышал. Нажми на микрофон ещё раз и говори.', got ? '' : 'err'); };
+      r.onend = () => {
+        if (rec !== r) return; rec = null; clearTimeout(wd); clearTimeout(quietT); clearInterval(srTick); micState('');
+        if (!started) { srFailed('Распознавание речи не запустилось.', true); return; }
+        stat(got ? 'Готово, текст в поле. Проверь и нажми «Разобрать» или надиктуй ещё.' : 'Ничего не услышал. Нажми на микрофон ещё раз и говори.', got ? '' : 'err');
+      };
       rec = r; micState('wait'); stat('Включаю микрофон…', 'rec');
       r.start();
-      /* браузер молчит и не начинает запись — значит распознавание здесь не работает */
-      wd = setTimeout(() => { if (rec === r && !started) { rec = null; try { r.abort ? r.abort() : r.stop(); } catch (e) {} micState(''); srFailed('Распознавание речи в этом браузере не запустилось.'); } }, 3000);
-    } catch (e) { rec = null; micState(''); srFailed('Распознавание речи в этом браузере не запустилось.'); }
+      /* телефон молчит и не начинает запись — распознавание здесь не работает (часто выключены Siri или Диктовка) */
+      wd = setTimeout(() => { if (rec === r && !started) { rec = null; try { r.abort ? r.abort() : r.stop(); } catch (e) {} micState(''); srFailed('Распознавание речи не запустилось за 3 секунды.', true); } }, 3000);
+    } catch (e) { rec = null; micState(''); srFailed('Распознавание речи не запустилось.', true); }
   }
+  const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   function doParse() {
     stopRec();
     const text = ($('vTxt') || {}).value || '';
@@ -561,6 +593,8 @@ if (typeof document !== 'undefined') {
     switch (a) {
       case 'voice': openVoice(); break;
       case 'vmic': micTap(); break;
+      case 'vstop': if (rec) stopRec(); break;
+      case 'vcancel': if (rec) cancelRec(); break;
       case 'vparse': doParse(); break;
       case 'vback': openVoice(); break;
       case 'vpick': {

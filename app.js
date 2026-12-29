@@ -1,7 +1,7 @@
 /* Gym: карта мышц и журнал. Данные хранятся только на устройстве (localStorage).
    Рисунок мышц: react-native-body-highlighter, (c) 2022 ELABBASSI Hicham, MIT. Полный текст лицензии в anatomy.js и index.html. */
 'use strict';
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 
 /* ---------- helpers ---------- */
 const MG = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
@@ -306,7 +306,7 @@ function openPicker(qs) {
   const q = (qs || '').toLowerCase().trim();
   const list = EXERCISES.filter(e => !q || e.name.toLowerCase().includes(q) || Object.keys(e.m).some(k => MUS[k].toLowerCase().includes(q) || SHORT[k].includes(q)));
   if (T.sheet === 'pick' && $('pkList')) { $('pkList').innerHTML = pkRows(list, q); return; }
-  openSheet('<h3>Записать тренировку</h3><label class="f">Поиск по упражнению или мышце<input type="text" id="wSearch" autocomplete="off" placeholder="например, жим или дельта" value="' + esc(qs || '') + '"></label><button class="btn gh" data-a="cnew">+ Своё упражнение</button><div class="exl" id="pkList">' + pkRows(list, q) + '</div>', 'pick');
+  openSheet('<h3>Записать тренировку</h3><label class="f">Поиск по упражнению или мышце<input type="text" id="wSearch" autocomplete="off" placeholder="например, жим или дельта" value="' + esc(qs || '') + '"></label><div class="acts"><button class="btn" data-a="voice">Надиктовать</button><button class="btn gh" data-a="cnew">+ Своё упражнение</button></div><div class="exl" id="pkList">' + pkRows(list, q) + '</div>', 'pick');
 }
 const pkRow = e => '<button class="pk" data-a="log" data-ex="' + e.id + '"><b>' + esc(e.name) + '</b><span>' + splitTxt(e.split, null) + '</span></button>';
 const pkRows = (list, q) => {

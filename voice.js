@@ -1,0 +1,452 @@
+/* Gym: голосовой ввод тренировки.
+   Человек диктует текст микрофоном клавиатуры (или кнопкой «Говорить», где браузер это умеет),
+   а разбор идёт прямо в приложении по правилам, без интернета и сторонних сервисов.
+   Перед сохранением всё показывается на проверку, ничего не пишется в журнал без подтверждения.
+   VP.parse(text, exercises, opts) — чистая функция, её можно проверять отдельно (training-app-build/voicetest.js). */
+'use strict';
+const VP = (() => {
+  /* ---------- числа словами ---------- */
+  const NW = {};
+  const addN = (v, kind, ...ws) => ws.forEach(w => { NW[w] = {v, kind}; });
+  addN(0, 'U', 'ноль', 'нуль');
+  addN(1, 'U', 'один', 'одного', 'одному');
+  addN(2, 'U', 'два', 'две', 'двух', 'двум', 'пару', 'пара', 'парочку');
+  addN(3, 'U', 'три', 'трех', 'трем');
+  addN(4, 'U', 'четыре', 'четырех', 'четырем');
+  [[5, 'пять'], [6, 'шесть'], [7, 'семь'], [8, 'восемь', 'восьми'], [9, 'девять'], [10, 'десять'], [11, 'одиннадцать'], [12, 'двенадцать'], [13, 'тринадцать'], [14, 'четырнадцать'], [15, 'пятнадцать'], [16, 'шестнадцать'], [17, 'семнадцать'], [18, 'восемнадцать'], [19, 'девятнадцать']]
+    .forEach(([v, w, alt]) => addN(v, v < 10 ? 'U' : 'D', w, alt || w.replace(/ь$/, 'и')));
+  addN(20, 'T', 'двадцать', 'двадцати'); addN(30, 'T', 'тридцать', 'тридцати'); addN(40, 'T', 'сорок', 'сорока');
+  addN(50, 'T', 'пятьдесят', 'пятидесяти', 'полтинник'); addN(60, 'T', 'шестьдесят', 'шестидесяти'); addN(70, 'T', 'семьдесят', 'семидесяти');
+  addN(80, 'T', 'восемьдесят', 'восьмидесяти'); addN(90, 'T', 'девяносто', 'девяноста');
+  addN(100, 'H', 'сто', 'ста', 'сотка', 'сотку', 'сотки', 'сотке', 'соткой', 'сотня', 'сотню', 'сотней'); addN(200, 'H', 'двести', 'двухсот'); addN(300, 'H', 'триста', 'трехсот');
+  addN(400, 'H', 'четыреста', 'четырехсот'); addN(500, 'H', 'пятьсот', 'пятисот'); addN(600, 'H', 'шестьсот', 'шестисот');
+  addN(700, 'H', 'семьсот', 'семисот'); addN(800, 'H', 'восемьсот', 'восьмисот'); addN(900, 'H', 'девятьсот', 'девятисот');
+  addN(1.5, 'X', 'полтора', 'полторы');
+  const NEXT = {H: 'TDU', T: 'U'};
+
+  /* ---------- служебные слова ---------- */
+  const U_W = /^(кг|кгс|кило|килограмм[а-я]*|кил)$/, U_R = /^(раз|раза|разок|повтор[а-я]*|повт|сек|секунд[а-я]*)$/, U_S = /^(подход[а-я]*|сет|сета|сетов|сеты|серии|серий|серия)$/;
+  const CONN = {на: 'на', x: 'на', х: 'на', по: 'по', с: 'с', со: 'с', весом: 'с', вес: 'с', плюс: 'плюс', добавкой: 'плюс', отягощением: 'плюс'};
+  const DELIM_W = new Set(['потом', 'затем', 'дальше', 'после', 'и', 'а', 'также', 'еще', 'ещё', 'следом', 'далее', 'после этого']);
+  const FILLER = new Set(('сделал сделала делал делала сделали было был была были у меня я мы ну вот так значит короче это всего где-то где то примерно около рабочий рабочих рабочие рабочим ' +
+    'разминка разминки разминочный разминочные разминку легко тяжело нормально хорошо отлично первый второй третий четвертый пятый шестой седьмой последний последние последнем первом втором третьем ' +
+    'сначала начал начала начали закончил закончила тоже самое то же итак ок окей тренировка тренировки тренировку тренировке своим собственным свой весом вес чистых чисто примерно ' +
+    'подхода подходе повторе потом еще ещё').split(' '));
+  const STOP = new Set(['с', 'со', 'на', 'в', 'во', 'к', 'ко', 'по', 'и', 'до', 'из', 'за', 'от', 'под', 'над', 'у', 'о', 'об', 'для', 'при', 'без']);
+  const DAYS = {понедельник: 1, вторник: 2, среда: 3, среду: 3, четверг: 4, пятница: 5, пятницу: 5, суббота: 6, субботу: 6, воскресенье: 0};
+
+  /* ---------- синонимы упражнений: как их называют в зале ---------- */
+  const SYN = {
+    bench: ['жим лежа', 'жим', 'жал', 'жала', 'жали', 'жим штанги', 'жим штанги лежа', 'бенч', 'жим на горизонтальной', 'жим на горизонтальной скамье'],
+    bench_pause: ['жим с паузой', 'жим лежа с паузой', 'паузный жим'], bench_cg: ['узкий жим', 'жим узким', 'жим узким хватом'], bench_wide: ['широкий жим', 'жим широким хватом'],
+    bench_spoto: ['спото', 'спото пресс'], bench_larsen: ['ларсен', 'жим ларсена'], floor_press: ['жим с пола'], pin_press: ['жим с бруска', 'жим с упоров', 'брусок'],
+    incline_bench: ['жим на наклонной', 'наклонный жим', 'жим под углом', 'жим штанги под углом'], decline_bench: ['жим головой вниз', 'жим на обратной наклонной'],
+    db_bench: ['жим гантелей', 'жим гантелей лежа', 'гантели лежа', 'жал гантели', 'жим гантелями'], incline_db: ['жим гантелей под углом', 'гантели на наклонной', 'жим гантелей на наклонной'],
+    machine_chest: ['жим в тренажере', 'жим от груди'], smith_bench: ['жим в смите', 'смит'],
+    pushup: ['отжимания', 'отжимание', 'отжимания от пола', 'отжимался', 'отжималась'], pushup_knee: ['отжимания с колен'], dips: ['брусья', 'отжимания на брусьях', 'брусьях'],
+    fly: ['разводка', 'разводка гантелей', 'разводка лежа'], cable_fly: ['кроссовер', 'сведение в кроссовере', 'сведения в кроссовере'], pec_deck: ['бабочка', 'бабочке'], pullover: ['пуловер'],
+    ohp: ['армейский жим', 'армейка', 'жим стоя', 'жим над головой', 'жим штанги стоя', 'армейский'], push_press: ['швунг', 'жимовой швунг'],
+    db_press_seated: ['жим гантелей сидя', 'жим сидя'], arnold: ['арнольд', 'жим арнольда'], machine_shoulder: ['жим вверх в тренажере'],
+    lateral: ['махи', 'махи в стороны', 'махи гантелями', 'разведения в стороны', 'махи на среднюю дельту'], cable_lateral: ['махи на блоке'], front_raise: ['подъем перед собой', 'махи перед собой'],
+    upright_row: ['протяжка', 'тяга к подбородку'], rear_fly: ['разводка в наклоне', 'махи в наклоне', 'задняя дельта', 'на заднюю дельту'], reverse_pec_deck: ['обратная бабочка'],
+    face_pull: ['фейс пул', 'фейспул', 'тяга к лицу', 'тяга каната к лицу'], shrug: ['шраги', 'шраги со штангой'], db_shrug: ['шраги с гантелями'],
+    pullup: ['подтягивания', 'подтягивание', 'подтягиваний', 'подтягивался', 'подтягивалась', 'подтянулся', 'турник', 'подтягивания прямым'], chinup: ['подтягивания обратным', 'подтягивания обратным хватом'],
+    lat_pulldown: ['верхний блок', 'тяга верхнего блока', 'вертикальная тяга', 'тяга верхнего', 'верхняя тяга'], close_pulldown: ['верхний блок узким', 'тяга верхнего блока узким'],
+    straight_arm: ['пуловер на блоке'], row: ['тяга в наклоне', 'тяга штанги в наклоне', 'тяга штанги к поясу', 'тяга к поясу'], pendlay: ['пендли', 'тяга пендли'],
+    db_row: ['тяга гантели', 'тяга гантели в наклоне', 'тяга гантели одной рукой'], cable_row: ['нижний блок', 'тяга нижнего блока', 'горизонтальная тяга', 'горизонтальный блок', 'тяга горизонтального блока'],
+    tbar_row: ['т гриф', 'т-гриф', 'тяга т грифа', 'тяга т-грифа'], chest_row: ['тяга с упором', 'тяга с упором грудью'], machine_row: ['тяга в тренажере', 'рычажная тяга'], inverted_row: ['австралийские', 'австралийские подтягивания'],
+    deadlift: ['становая', 'становая тяга', 'тяга', 'тянул', 'тянула', 'тянули', 'становуха', 'становую', 'становой', 'классическая тяга', 'тяга классика', 'классика'], sumo: ['сумо', 'тяга сумо', 'становая сумо'],
+    deadlift_pause: ['тяга с паузой', 'становая с паузой'], deficit_dl: ['тяга с дефицитом', 'тяга с подставки', 'дефицит', 'становая с дефицитом'], block_pull: ['тяга с плинтов', 'с плинтов', 'тяга с блоков', 'плинты'],
+    trap_bar: ['трэп гриф', 'трэп-гриф', 'трап гриф', 'трап-гриф', 'тяга в трэп грифе', 'трэпбар'], rdl: ['румынская тяга', 'румынка', 'румынская', 'румынскую'], sldl: ['тяга на прямых ногах', 'мертвая тяга', 'мертвую тягу', 'мертвая'],
+    good_morning: ['гуд морнинг', 'гудморнинг', 'наклоны со штангой', 'наклоны'], hyperext: ['гиперэкстензия', 'гиперэкстензии', 'гипер'], reverse_hyper: ['обратная гиперэкстензия', 'обратная гипер'],
+    hip_thrust: ['ягодичный мост', 'хип траст', 'хиптраст', 'мост со штангой', 'ягодичный мостик со штангой'], glute_bridge: ['ягодичный мостик', 'мостик'], kickback_cable: ['отведение ноги назад', 'отведения ноги'], kb_swing: ['махи гирей', 'свинг', 'свинги', 'гиря'],
+    squat: ['присед', 'приседания', 'приседание', 'при сед', 'приседал', 'приседала', 'приседе', 'приседы', 'присед со штангой', 'приседания со штангой', 'сквот', 'присяд', 'приседали'], squat_pause: ['присед с паузой', 'приседания с паузой', 'паузный присед'],
+    box_squat: ['присед на ящик', 'присед на тумбу', 'приседания на ящик', 'бокс'], pin_squat: ['присед с упоров', 'приседания с упоров'], ssb_squat: ['ssb', 'безопасный гриф', 'присед с безопасным грифом'],
+    front_squat: ['фронтальный присед', 'фронтальные приседания', 'фронталка', 'фронтальные'], goblet_squat: ['гоблет', 'гоблет присед'], bw_squat: ['приседания без веса', 'приседания с собственным весом'],
+    hack_squat: ['гакк', 'гак', 'гакк присед', 'гакк машина', 'гак машина'], smith_squat: ['присед в смите', 'приседания в смите'], leg_press: ['жим ногами', 'платформа', 'жим платформы', 'жим ног'],
+    bulgarian: ['болгарские', 'болгарские выпады', 'болгарские приседания', 'болгарка', 'болгарский сплит'], lunge: ['выпады', 'выпады с гантелями'], walking_lunge: ['выпады в ходьбе', 'выпады в движении'], step_up: ['зашагивания', 'зашагивание на тумбу'],
+    leg_ext: ['разгибания ног', 'разгибание ног', 'разгибания ног сидя'], leg_curl: ['сгибания ног', 'сгибание ног', 'бицепс бедра', 'сгибания ног лежа'], seated_leg_curl: ['сгибания ног сидя'], nordic: ['нордические', 'нордик'],
+    abduction: ['отведение ног', 'разведение ног', 'отведения'], adduction: ['сведение ног', 'сведения ног'], calf_raise: ['икры', 'подъем на носки', 'на носки', 'носки', 'икроножные'], seated_calf: ['икры сидя', 'носки сидя'],
+    curl: ['бицепс', 'штанга на бицепс', 'подъем штанги на бицепс', 'сгибания со штангой', 'бицуха'], db_curl: ['гантели на бицепс', 'бицепс с гантелями', 'сгибания с гантелями'], preacher: ['скотт', 'скамья скотта', 'бицепс на скотте'],
+    cable_curl: ['бицепс на блоке'], hammer: ['молотки', 'молоток', 'хаммер', 'молотки с гантелями'], reverse_curl: ['обратный хват на бицепс', 'сгибания обратным хватом'],
+    pushdown: ['трицепс на блоке', 'разгибания на блоке', 'разгибание на блоке', 'трицепс', 'канат на трицепс'], overhead_ext: ['разгибания из-за головы', 'трицепс из-за головы', 'разгибание из-за головы'],
+    french: ['французский жим', 'француз', 'французский'], jm_press: ['джей эм', 'jm', 'jm жим', 'джейэм'], farmer: ['фермер', 'прогулка фермера', 'фермерская прогулка', 'фермерская'], dead_hang: ['вис', 'вис на турнике'],
+    crunch: ['скручивания', 'пресс', 'скручивание'], cable_crunch: ['скручивания на блоке', 'молитва'], leg_raise: ['подъем ног', 'подъемы ног', 'подъем ног в висе'], ab_wheel: ['ролик', 'ролик для пресса'],
+    plank: ['планка', 'планку'], side_plank: ['боковая планка'], russian_twist: ['русские скручивания'], woodchop: ['дровосек'], pallof: ['паллоф', 'жим паллофа'],
+    run: ['бег', 'пробежка'], bike: ['велосипед', 'велотренажер'], rower: ['гребля', 'гребной'], jump_rope: ['скакалка'], box_jump: ['прыжки на тумбу', 'прыжки']
+  };
+
+  /* ---------- сравнение слов ---------- */
+  const SUF = ['иями', 'ями', 'ами', 'ого', 'его', 'ему', 'ому', 'ыми', 'ими', 'ией', 'ой', 'ей', 'ий', 'ый', 'ая', 'яя', 'ое', 'ее', 'ые', 'ие', 'ую', 'юю', 'ия', 'ья', 'ов', 'ев', 'ам', 'ям', 'ах', 'ях', 'ом', 'ем', 'ию', 'ью', 'а', 'я', 'о', 'е', 'ы', 'и', 'у', 'ю', 'ь', 'й'];
+  const norm = s => String(s || '').toLowerCase().replace(/ё/g, 'е');
+  const stem = w => { for (const s of SUF) if (w.endsWith(s) && w.length - s.length >= 3) return w.slice(0, -s.length); return w; };
+  const words = s => norm(s).replace(/\([^)]*\)/g, m => ' ' + m.slice(1, -1) + ' ').replace(/[^a-zа-я0-9-]+/g, ' ').split(/\s+/).filter(w => w && !STOP.has(w)).map(stem);
+  function lev1(a, b) {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0, j = 0, d = 0;
+    while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } }
+    return d + (a.length - i) + (b.length - j) <= 1;
+  }
+  const tm = (a, b) => { if (a === b) return 1; const [s, l] = a.length <= b.length ? [a, b] : [b, a]; if (s.length >= 4 && l.startsWith(s)) return .9; if (s.length >= 5 && lev1(a, b)) return .8; return 0; };
+  function score(Q, V) {
+    let q = 0, qn = 0; const vh = new Set();
+    for (const a of Q) { let best = 0, bi = -1; V.forEach((b, i) => { const m = tm(a, b); if (m > best) { best = m; bi = i; } }); if (best) { q += best; qn++; vh.add(bi); } }
+    return {s: 2 * q - (V.length - vh.size), qn, vn: vh.size, vl: V.length};
+  }
+  let IDX = null, IDX_SRC = null;
+  function index(exs) {
+    if (IDX && IDX_SRC === exs) return IDX;
+    IDX_SRC = exs;
+    IDX = exs.map((e, i) => ({e, i, vs: [...(SYN[e.id] || []), e.name].map(words).filter(v => v.length)}));
+    return IDX;
+  }
+  /* Лучшее упражнение для слов Q. used — упражнения, которые человек уже записывал: при равенстве им приоритет. */
+  function match(Q, exs, used) {
+    if (!Q.length) return null;
+    let best = null;
+    for (const x of index(exs)) {
+      for (const V of x.vs) {
+        const r = score(Q, V); if (!r.qn) continue;
+        const s = r.s + (used && used.has(x.e.id) ? .3 : 0) + (x.e.custom ? .2 : 0);
+        if (!best || s > best.s + 1e-9 || (Math.abs(s - best.s) < 1e-9 && x.i < best.i)) best = {e: x.e, s, i: x.i, conf: r.qn / Q.length, full: r.vn === r.vl};
+      }
+    }
+    return best && best.s > 0 ? best : null;
+  }
+
+  /* ---------- разбор текста на кусочки ---------- */
+  function tokens(text) {
+    let s = norm(text).replace(/[×*]/g, ' x ').replace(/\+/g, ' плюс ').replace(/(\d)([a-zа-я])/g, '$1 $2').replace(/([a-zа-я])(\d)/g, '$1 $2');
+    const raw = s.match(/\d+(?:[.,]\d{1,2}(?!\d))?|[a-zа-я]+(?:-[a-zа-я]+)*|[.,;:!?\n]/g) || [];
+    const out = [];
+    for (let i = 0; i < raw.length; i++) {
+      const t = raw[i];
+      if (/^\d/.test(t)) { out.push({k: 'n', v: parseFloat(t.replace(',', '.')), raw: t, dig: true}); continue; }
+      if (/^[.,;:!?\n]$/.test(t)) { out.push({k: 'd', raw: t}); continue; }
+      if (NW[t]) {
+        let v = NW[t].v, kind = NW[t].kind, r = t;
+        while (i + 1 < raw.length && NW[raw[i + 1]] && NEXT[kind] && NEXT[kind].includes(NW[raw[i + 1]].kind)) { i++; v += NW[raw[i]].v; kind = NW[raw[i]].kind; r += ' ' + raw[i]; }
+        out.push({k: 'n', v, raw: r}); continue;
+      }
+      out.push({k: 'w', w: t, raw: t});
+    }
+    /* «с половиной», единицы измерения сразу после числа */
+    for (let i = 0; i < out.length; i++) {
+      const t = out[i]; if (t.k !== 'n') continue;
+      if (out[i + 1] && out[i + 1].w === 'с' && out[i + 2] && /^половин/.test(out[i + 2].w || '')) { t.v += .5; t.raw += ' с половиной'; out.splice(i + 1, 2); }
+      const u = out[i + 1] && out[i + 1].k === 'w' ? out[i + 1].w : '';
+      if (U_W.test(u)) t.u = 'w'; else if (U_R.test(u)) t.u = 'r'; else if (U_S.test(u)) t.u = 's';
+      if (t.u) { t.raw += ' ' + out[i + 1].raw; out.splice(i + 1, 1); }
+    }
+    return out;
+  }
+
+  function lastDow(dow, today) { const d = new Date(today); while (d.getDay() !== dow) d.setDate(d.getDate() - 1); return d; }
+  function specials(t, today) {
+    let date = null;
+    const W = i => t[i] && t[i].k === 'w' ? t[i].w : '';
+    for (let i = 0; i < t.length; i++) {
+      const w = W(i); if (!w) continue;
+      /* дата */
+      if (w === 'сегодня' || w === 'вчера' || w === 'позавчера' || DAYS[w] != null) {
+        const d = new Date(today);
+        if (w === 'вчера') d.setDate(d.getDate() - 1); else if (w === 'позавчера') d.setDate(d.getDate() - 2); else if (DAYS[w] != null) d.setTime(lastDow(DAYS[w], today).getTime());
+        date = d; const from = (W(i - 1) === 'в' || W(i - 1) === 'во') ? i - 1 : i; t.splice(from, i - from + 1); i = from - 1; continue;
+      }
+      /* запас повторов */
+      if (/^отказ/.test(w)) { const from = ['до', 'в', 'на'].includes(W(i - 1)) ? i - 1 : i; t.splice(from, i - from + 1, {k: 'rir', v: 'f', raw: 'до отказа'}); i = from; continue; }
+      if (/^запас/.test(w)) {
+        let n = null, a = i, b = i;
+        if (t[i + 1] && t[i + 1].k === 'n' && !t[i + 1].u) { n = t[i + 1]; b = i + 1; if (W(i - 1) === 'в') a = i - 1; }
+        else if (W(i - 1) === 'в' && t[i - 2] && t[i - 2].k === 'n') { n = t[i - 2]; a = i - 2; }
+        else if (t[i - 1] && t[i - 1].k === 'n') { n = t[i - 1]; a = i - 1; }
+        else if (W(i - 1) === 'в') a = i - 1;
+        const v = n ? (n.v <= 2 ? '12' : n.v <= 4 ? '34' : '5') : null;
+        t.splice(a, b - a + 1, ...(v ? [{k: 'rir', v, raw: 'в запасе ' + n.raw}] : [])); i = a; continue;
+      }
+      /* «ещё подход», «плюс два подхода» */
+      if (w === 'еще' || w === 'ещё' || w === 'плюс') {
+        let j = i + 1; if (W(j) === 'еще' || W(j) === 'ещё') j++;
+        let n = 0, end = -1;
+        if (t[j] && t[j].k === 'n' && t[j].u === 's') { n = t[j].v; end = j; }
+        else if (U_S.test(W(j))) { n = 1; end = j; }
+        else if (t[j] && t[j].k === 'n' && t[j].v === 1 && U_S.test(W(j + 1))) { n = 1; end = j + 1; }
+        if (end >= 0) {
+          let k = end + 1; while (t[k] && t[k].k === 'd') k++;
+          const item = t[k] && t[k].k === 'n' ? {k: 'd', raw: ','} : {k: 'add', v: n, raw: t.slice(i, end + 1).map(x => x.raw).join(' ')};
+          t.splice(i, end - i + 1, item); continue;
+        }
+      }
+    }
+    /* предлоги перед числами — связки; служебные слова убираем */
+    const out = [];
+    for (let i = 0; i < t.length; i++) {
+      const x = t[i];
+      if (x.k === 'w' && CONN[x.w] && t[i + 1] && t[i + 1].k === 'n') { t[i + 1].link = CONN[x.w]; t[i + 1].raw = x.raw + ' ' + t[i + 1].raw; if (CONN[x.w] === 'с' && out.length && out[out.length - 1].w === 'с') out.pop(); continue; }
+      if (x.k === 'w' && CONN[x.w] && t[i + 1] && t[i + 1].k === 'w' && CONN[t[i + 1].w] && t[i + 2] && t[i + 2].k === 'n') { continue; }
+      if (x.k === 'w' && DELIM_W.has(x.w)) { out.push({k: 'd', raw: x.raw}); continue; }
+      if (x.k === 'w' && (FILLER.has(x.w) || U_W.test(x.w) || U_R.test(x.w) || U_S.test(x.w))) continue;
+      out.push(x);
+    }
+    return {t: out, date};
+  }
+
+  /* ---------- раскладка чисел: вес, повторы, подходы ---------- */
+  const OK = {w: v => v > 0 && v <= 600, r: v => v >= 1 && v <= 300 && Number.isInteger(v), s: v => v >= 1 && v <= 20 && Number.isInteger(v)};
+  function assign(nums, kind) {
+    const sl = {w: null, r: null, s: null}, who = nums.map(() => null), left = new Set();
+    const put = (i, k) => { if (sl[k] == null) { sl[k] = nums[i].v; who[i] = k; return true; } return false; };
+    nums.forEach((n, i) => { if (n.u && !put(i, n.u)) left.add(i); });
+    nums.forEach((n, i) => { if (n.u && n.link === 'по') { const j = i - 1; if (j >= 0 && !who[j] && !left.has(j) && !nums[j].u && !nums[j].link) put(j, 's'); } });
+    nums.forEach((n, i) => {
+      if (who[i] || left.has(i) || n.u) return;
+      if (n.link === 'по') {
+        const j0 = i - 1;
+        /* «три раза по десять»: первое число — подходы */
+        const heavy = kind === 'w' && n.v > 30 && sl.w == null;
+        if (j0 >= 0 && !heavy && nums[j0].u === 'r' && who[j0] === 'r' && sl.s == null) { sl.r = null; who[j0] = null; put(j0, 's'); }
+        /* «по 30 на 10» — по 30 кг; «3х8 по 80» — по 80 кг */
+        const wFirst = kind !== 'bw' && sl.w == null && ((nums[i + 1] && nums[i + 1].link === 'на' && !nums[i + 1].u) || (i >= 2 && !nums[i - 1].u && !nums[i - 2].u && !who[i - 1] && !who[i - 2]));
+        if (wFirst || (heavy && sl.r != null)) put(i, 'w');
+        else if (!put(i, 'r') && !(kind === 'bw') && !put(i, 'w')) left.add(i);
+        const j = i - 1; if (j >= 0 && !who[j] && !left.has(j) && !nums[j].u && !nums[j].link) put(j, 's');
+      } else if (n.link === 'с' || n.link === 'плюс') { if (!put(i, 'w')) left.add(i); }
+    });
+    if (kind === 'core' && nums.length === 1 && !nums[0].u && !nums[0].link) put(0, 'r');
+    /* вес назван отдельно: если он после пары чисел, пара — подходы и повторы («пять на пять с сотней»), если до — повторы и подходы */
+    const wi = who.indexOf('w');
+    nums.forEach((n, i) => {
+      if (who[i] || left.has(i)) return;
+      const order = kind === 'bw' ? ['r', 's'] : wi >= 0 && i < wi ? ['s', 'r'] : ['w', 'r', 's'];
+      const k = order.find(k => sl[k] == null); if (!k || !put(i, k)) left.add(i);
+    });
+    for (const k of ['w', 'r', 's']) if (sl[k] != null && !OK[k](sl[k])) { const i = who.indexOf(k); who[i] = null; left.add(i); sl[k] = null; }
+    return {sl, who, left};
+  }
+  function canAccept(g, n, kind, afterDelim) {
+    if (!g.nums.length) return true;
+    if (kind === 'core') kind = 'w';
+    const a0 = assign(g.nums, kind), a1 = assign(g.nums.concat([n]), kind);
+    if (!n.u && !n.link && (kind === 'bw' || afterDelim) && a0.sl.r != null) return false;
+    if (a1.left.size > a0.left.size) return false;
+    /* «три по восемь»: число перед «по» становится подходами, поэтому его роль может поменяться */
+    const last = g.nums.length - 1, po = n.link === 'по' && (!g.nums[last].u || g.nums[last].u === 'r') && !g.nums[last].link;
+    /* вес назван после чисел («пять на пять с сотней»): маленькое число, принятое за вес, становится подходами */
+    const wLate = !afterDelim && (n.u === 'w' || n.link === 'с' || n.link === 'по') && a0.sl.s == null;
+    for (let i = 0; i < g.nums.length; i++) {
+      if (a0.who[i] === a1.who[i] || (po && i === last)) continue;
+      if (wLate && a0.who[i] === 'w' && !g.nums[i].u && g.nums[i].v <= 20 && Number.isInteger(g.nums[i].v)) continue;
+      if (wLate && a0.who[i] === 'r' && !g.nums[i].u) continue;
+      if (g.nums[i].link === 'по' && n.link === 'на') continue;
+      return false;
+    }
+    return true;
+  }
+  const kindOf = e => !e ? 'w' : +e.bw > 0 ? 'bw' : (e.cat === 'Корпус' || e.cat === 'Кардио и прыжки') ? 'core' : 'w';
+
+  /* ---------- главный разбор ---------- */
+  function parse(text, exs, opts) {
+    opts = opts || {};
+    const today = opts.today ? new Date(opts.today) : new Date();
+    const used = opts.used || null;
+    const sp = specials(tokens(text), today), t = sp.t;
+    const ents = []; let E = null, g = null, afterD = false;
+    const newE = () => ({names: [], brk: [], groups: [], src: [], rir: null});
+    const closeG = () => { if (g && (g.nums.length || g.add)) E.groups.push(g); g = null; };
+    const closeE = () => { if (!E) return; closeG(); if (E.names.length || E.groups.length) ents.push(E); E = null; };
+    for (const x of t) {
+      if (x.k === 'd') { afterD = true; if (E) E.src.push(x.raw); continue; }
+      if (x.k === 'w') {
+        if (E && (E.groups.length || (g && g.nums.length))) { if (STOP.has(x.w)) { continue; } closeE(); }
+        if (!E) E = newE();
+        if (STOP.has(x.w) && !E.names.length) continue;
+        if (afterD && E.names.length) E.brk.push(E.names.length);
+        E.names.push(x.w); E.src.push(x.raw); afterD = false; continue;
+      }
+      if (!E) E = newE();
+      E.src.push(x.raw);
+      if (x.k === 'rir') { const tgt = g && g.nums.length ? g : E.groups[E.groups.length - 1]; if (tgt) tgt.rir = x.v; else E.rir = x.v; afterD = false; continue; }
+      if (x.k === 'add') { closeG(); const last = E.groups[E.groups.length - 1]; if (last) last.add = (last.add || 0) + x.v; else E.groups.push({nums: [], add: x.v}); afterD = false; continue; }
+      if (x.k === 'n') {
+        E._kind = E._kind || null;
+        const kind = kindOf(E.names.length ? (match(E.names.map(stem).filter(w => !STOP.has(w)), exs, used) || {}).e : null);
+        if (!g) g = {nums: []};
+        else if (!canAccept(g, x, kind, afterD)) { closeG(); g = {nums: []}; }
+        g.nums.push(x); afterD = false;
+      }
+    }
+    closeE();
+    /* числа сказаны раньше названия: «три подхода по восемь подтягиваний» */
+    for (let i = 0; i < ents.length - 1; i++) {
+      const a = ents[i], b = ents[i + 1];
+      if (!a.names.length && a.groups.length && b.names.length) { b.groups = a.groups.concat(b.groups); b.src = a.src.concat(b.src); b.rir = b.rir || a.rir; ents.splice(i, 1); i--; }
+    }
+    /* название разорвано запятой: «жим лёжа, присед 140 на 3» — два упражнения */
+    const outE = [];
+    for (const e of ents) {
+      const Q = e.names.map(stem).filter(w => !STOP.has(w)), full = match(Q, exs, used);
+      if (e.brk.length && (!full || full.conf < 1)) {
+        const k = e.brk[0], L = e.names.slice(0, k).map(stem).filter(w => !STOP.has(w)), R = e.names.slice(k).map(stem).filter(w => !STOP.has(w));
+        const ml = match(L, exs, used), mr = match(R, exs, used);
+        if (ml && mr && ml.conf >= .5 && mr.conf >= .5) {
+          outE.push({names: e.names.slice(0, k), groups: [], src: e.names.slice(0, k), rir: null, m: ml});
+          outE.push(Object.assign({}, e, {names: e.names.slice(k), m: mr})); continue;
+        }
+      }
+      e.m = full; outE.push(e);
+    }
+    const rows = [], left = [];
+    for (const e of outE) {
+      const ex = e.m ? e.m.e : null, kind = kindOf(ex), name = e.names.join(' ');
+      const src = e.src.join(' ').replace(/\s+([.,;:!?])/g, '$1').replace(/\n/g, ' ').trim();
+      if (!ex && !e.groups.length) { if (name) left.push(name); continue; }
+      const gs = [];
+      for (const G of e.groups) {
+        const a = assign(G.nums, kind);
+        a.left.forEach(i => left.push(G.nums[i].raw + (name ? ' (' + name + ')' : '')));
+        const r = {w: a.sl.w, r: a.sl.r, s: a.sl.s, rir: G.rir || e.rir || null, add: G.add || 0, fl: {}};
+        const prev = gs[gs.length - 1];
+        if (r.w != null && r.r == null && r.s == null && prev && prev.w == null && prev.r != null) { prev.w = r.w; continue; } /* «пять по пять … сто» */
+        if (r.w == null && r.r == null && prev) { /* «три подхода» или «ещё подход» после подхода */
+          if (r.s != null) { if (prev.fl.s === 'assumed' || prev.s == null) { prev.s = r.s; delete prev.fl.s; } else prev.s += r.s; }
+          prev.add += r.add; if (r.rir) prev.rir = r.rir; continue;
+        }
+        gs.push(r);
+        if (r.s == null) { r.s = 1; r.fl.s = 'assumed'; }
+      }
+      for (const r of gs) { if (r.add) { r.s += r.add; delete r.fl.s; } }
+      /* одинаковые подходы подряд складываем: «сто на пять, сто на пять» */
+      const merged = [];
+      for (const r of gs) { const p = merged[merged.length - 1]; if (p && p.w === r.w && p.r === r.r && p.r != null && p.rir === r.rir) { p.s += r.s; delete p.fl.s; } else merged.push(r); }
+      if (!merged.length) merged.push({w: null, r: null, s: 1, rir: e.rir, fl: {s: 'assumed'}});
+      for (const r of merged) {
+        const fl = r.fl;
+        if (r.r == null) fl.r = 'missing';
+        if (r.w == null) { if (kind !== 'bw' && kind !== 'core') fl.w = 'missing'; r.w = 0; }
+        if (!ex) fl.ex = 'missing'; else if (e.m.conf < .67 || !e.m.full && e.m.conf < 1) fl.ex = 'guess';
+        rows.push({ex: ex ? ex.id : '', heard: name, src, w: r.w, r: r.r, s: r.s, rir: r.rir || null, fl});
+      }
+    }
+    return {rows, left, date: sp.date};
+  }
+  return {parse, match, words, tokens, SYN};
+})();
+if (typeof module !== 'undefined') module.exports = VP;
+
+/* ---------- экран надиктовки и проверки ---------- */
+if (typeof document !== 'undefined') {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null;
+  const vEx = () => EXERCISES;
+  const usedSet = () => new Set(DB.workouts.map(w => w.ex));
+  const exOpts = sel => '<option value=""' + (sel ? '' : ' selected') + '>— выбери упражнение —</option>' + EX_CATS.concat(['Свои упражнения']).map(c => { const xs = EXERCISES.filter(x => x.cat === c); return xs.length ? '<optgroup label="' + esc(c) + '">' + xs.map(x => '<option value="' + x.id + '"' + (x.id === sel ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</optgroup>' : ''; }).join('');
+  window.openVoice = function () {
+    stopRec();
+    openSheet('<h3>Надиктовать тренировку</h3>' +
+      '<p class="mutd" style="margin:0">Нажми на поле, потом на микрофон на клавиатуре и говори. Можно сразу несколько упражнений. Перед сохранением я покажу, что понял, и всё можно поправить.</p>' +
+      (SR ? '<button class="btn gh" data-a="vrec" id="vRecBtn">Говорить</button>' : '') +
+      '<label class="f">Что было на тренировке<textarea id="vTxt" class="vtxt" autocomplete="off" placeholder="Например: жим лёжа сто на пять, три подхода. Присед сто сорок на три. Подтягивания плюс двадцать на пять.">' + esc(T.vText || '') + '</textarea></label>' +
+      '<details><summary>Как говорить, чтобы я понял</summary><ul class="steps">' +
+        '<li>Сначала упражнение, потом вес и повторы: «жим лёжа сто на пять».</li>' +
+        '<li>Подходы: «три подхода», «на три» в конце («сто на пять на три») или «три по восемь».</li>' +
+        '<li>Разные подходы просто подряд: «сто на пять, сто десять на три».</li>' +
+        '<li>Свой вес: «подтягивания десять, восемь, шесть» или «подтягивания плюс двадцать на пять».</li>' +
+        '<li>«Ещё подход» добавит подход к предыдущему.</li>' +
+        '<li>«Вчера», «позавчера» или день недели поменяют дату. «До отказа» или «два в запасе» — запас повторов.</li>' +
+      '</ul></details>' +
+      '<div class="acts"><button class="btn gh" data-a="close">Отмена</button><button class="btn" data-a="vparse">Разобрать</button></div>', 'voice');
+    const ta = $('vTxt'); if (ta && !T.vText) setTimeout(() => { try { ta.focus(); } catch (e) {} }, 350);
+  };
+  function stopRec() { if (rec) { try { rec.stop(); } catch (e) {} rec = null; } const b = $('vRecBtn'); if (b) b.textContent = 'Говорить'; }
+  function toggleRec() {
+    if (rec) { stopRec(); return; }
+    try {
+      rec = new SR(); rec.lang = 'ru-RU'; rec.continuous = true; rec.interimResults = false;
+      rec.onresult = ev => { const ta = $('vTxt'); if (!ta) return; for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) { ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + ev.results[i][0].transcript.trim(); } T.vText = ta.value; };
+      rec.onerror = ev => { const no = ev && (ev.error === 'not-allowed' || ev.error === 'service-not-allowed'); stopRec(); toast(no ? 'Нет доступа к микрофону. Можно говорить через микрофон на клавиатуре' : 'Распознавание не включилось. Можно говорить через микрофон на клавиатуре'); };
+      rec.onend = () => { rec = null; const b = $('vRecBtn'); if (b) b.textContent = 'Говорить'; };
+      rec.start(); const b = $('vRecBtn'); if (b) b.textContent = 'Стоп';
+    } catch (e) { rec = null; toast('Распознавание не включилось. Можно говорить через микрофон на клавиатуре'); }
+  }
+  function doParse() {
+    stopRec();
+    const text = ($('vTxt') || {}).value || '';
+    T.vText = text;
+    if (!text.trim()) { toast('Сначала надиктуй или напиши тренировку'); return; }
+    const p = VP.parse(text, vEx(), {used: usedSet()});
+    if (!p.rows.length) { toast('Не нашёл в тексте ни одного упражнения. Попробуй начать с названия: «жим лёжа сто на пять»'); return; }
+    T.vRows = p.rows; T.vLeft = p.left; T.vDate = p.date ? key(p.date) : todayK();
+    if (T.vDate > todayK()) T.vDate = todayK();
+    openReview();
+  }
+  const HINT = {ex: {missing: 'Не понял, какое это упражнение, выбери из списка.', guess: 'Не уверен в упражнении, проверь.'}, r: {missing: 'Не услышал повторы.'}, w: {missing: 'Не услышал вес.'}, s: {assumed: 'Подходы не назвал, поставил 1.'}};
+  function rowHtml(r, i) {
+    const e = exById(r.ex), bw = e && +e.bw > 0, fl = r.fl || {};
+    const cls = f => fl[f] === 'missing' ? ' bad' : fl[f] ? ' guess' : '';
+    const inp = (f, label, v, mode) => '<label class="vn' + cls(f) + '"><span>' + label + '</span><input type="number" inputmode="' + mode + '" data-vi="' + i + '" data-vf="' + f + '" value="' + (v == null || (f === 'w' && !v && fl.w) ? '' : esc(v)) + '"></label>';
+    const hints = Object.keys(fl).map(f => HINT[f] && HINT[f][fl[f]]).filter(Boolean);
+    return '<div class="vrow">' +
+      '<div class="vsrc">' + (r.src ? 'Услышал: «' + esc(r.src) + '»' : '') + '</div>' +
+      '<select class="vsel' + cls('ex') + '" data-vi="' + i + '" data-vf="ex" aria-label="Упражнение">' + exOpts(r.ex) + '</select>' +
+      '<div class="vnums">' + inp('s', 'Подходы', r.s, 'numeric') + inp('r', 'Повторы', r.r, 'numeric') + inp('w', bw ? 'Доп. вес, кг' : 'Вес, кг', r.w, 'decimal') + '</div>' +
+      '<div class="vfoot"><select data-vi="' + i + '" data-vf="rir" aria-label="Запас повторов">' + RIRS.map(x => '<option value="' + x[0] + '"' + (x[0] === (r.rir || '12') ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select><button class="xs" data-a="vdel" data-i="' + i + '">Убрать</button></div>' +
+      (hints.length ? '<small class="vhint">' + esc(hints.join(' ')) + '</small>' : '') + '</div>';
+  }
+  function openReview() {
+    const rows = T.vRows || [], n = rows.length, y = T.sheet === 'vreview' ? $('pn').scrollTop : 0;
+    openSheet('<h3>Проверь, что я понял</h3>' +
+      '<label class="f">Дата<input type="date" id="vDate" value="' + esc(T.vDate || todayK()) + '" max="' + todayK() + '"></label>' +
+      (n ? rows.map(rowHtml).join('') : '<p class="mutd" style="margin:0">Все строки убраны.</p>') +
+      (T.vLeft && T.vLeft.length ? '<div class="note amber" style="margin:0"><span><b>Это я не разобрал:</b> ' + esc(T.vLeft.map(x => '«' + x + '»').join(', ')) + '. Если там было что-то важное, поправь текст или добавь вручную.</span></div>' : '') +
+      '<div class="acts"><button class="btn gh" data-a="vback">Исправить текст</button><button class="btn" data-a="vsave"' + (n ? '' : ' disabled') + '>Сохранить ' + n + ' ' + plural(n, 'запись', 'записи', 'записей') + '</button></div>', 'vreview');
+    if (y) $('pn').scrollTop = y;
+  }
+  function saveRows() {
+    const rows = T.vRows || [];
+    let date = ($('vDate') || {}).value || todayK(); if (!okDate(date) || date > todayK()) date = todayK();
+    const bad = rows.findIndex(r => !exById(r.ex) || !(Math.round(+r.s) >= 1) || !(Math.round(+r.r) >= 1));
+    if (bad >= 0) { const r = rows[bad]; r.fl = r.fl || {}; if (!exById(r.ex)) r.fl.ex = 'missing'; if (!(Math.round(+r.r) >= 1)) r.fl.r = 'missing'; openReview(); toast('В строке ' + (bad + 1) + ' не хватает ' + (!exById(r.ex) ? 'упражнения' : !(Math.round(+r.r) >= 1) ? 'повторов' : 'подходов')); return; }
+    const t0 = Date.now(), added = []; let best = null;
+    rows.forEach((r, i) => {
+      const e = exById(r.ex);
+      const w = {id: 'w' + uid(), date, ex: e.id, name: e.name, sets: Math.round(+r.s), reps: Math.round(+r.r), weight: Math.max(0, +r.w || 0), split: {...e.split}, m: {...e.m}, rir: RIRS.some(x => x[0] === r.rir) ? r.rir : '12', bw: e.bw || 0, bwKg: e.bw ? bodyKg() : 0, createdAt: t0 + i};
+      const pr = prCheck(w); if (pr && (!best || pr.e - pr.prev > best.pr.e - best.pr.prev)) best = {w, pr};
+      DB.workouts.push(w); added.push(w);
+    });
+    save(); T.vText = ''; T.vRows = null; T.vLeft = null;
+    hideSheet(); if (history.state && history.state.sheet) history.back();
+    T.sub = 'map'; T.flash = [...new Set(added.flatMap(w => Object.keys(w.split)))];
+    render(); window.scrollTo({top: 0, behavior: 'smooth'});
+    clearTimeout(flashT); flashT = setTimeout(() => { T.flash = []; }, 1600);
+    const ids = new Set(added.map(w => w.id));
+    toast('Записано: ' + added.length + ' ' + plural(added.length, 'упражнение', 'упражнения', 'упражнений'), 'Отменить', () => { DB.workouts = DB.workouts.filter(x => !ids.has(x.id)); save(); render(); });
+    afterSave(best ? best.w : added[added.length - 1], best ? best.pr : null);
+  }
+  window.voiceClick = function (a, b) {
+    switch (a) {
+      case 'voice': openVoice(); break;
+      case 'vrec': toggleRec(); break;
+      case 'vparse': doParse(); break;
+      case 'vback': openVoice(); break;
+      case 'vdel': { const i = +b.dataset.i; if (T.vRows) T.vRows.splice(i, 1); openReview(); break; }
+      case 'vsave': saveRows(); break;
+    }
+  };
+  document.addEventListener('input', ev => {
+    const el = ev.target;
+    if (el.id === 'vTxt') { T.vText = el.value; return; }
+    if (el.dataset && el.dataset.vf && T.vRows) {
+      const r = T.vRows[+el.dataset.vi], f = el.dataset.vf; if (!r) return;
+      if (f === 's' || f === 'r' || f === 'w') { r[f] = el.value === '' ? null : Number(String(el.value).replace(',', '.')); if (r.fl) delete r.fl[f]; const l = el.closest('.vn'); if (l) l.classList.remove('bad', 'guess'); }
+    }
+  });
+  document.addEventListener('change', ev => {
+    const el = ev.target;
+    if (el.id === 'vDate') { T.vDate = el.value; return; }
+    if (el.dataset && el.dataset.vf && T.vRows) {
+      const r = T.vRows[+el.dataset.vi], f = el.dataset.vf; if (!r) return;
+      if (f === 'ex') { r.ex = el.value; if (r.fl) delete r.fl.ex; T.vDate = ($('vDate') || {}).value || T.vDate; openReview(); }
+      if (f === 'rir') r.rir = el.value;
+    }
+  });
+}

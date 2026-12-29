@@ -79,7 +79,7 @@ const VP = (() => {
 
   /* ---------- сравнение слов ---------- */
   const SUF = ['иями', 'ями', 'ами', 'ого', 'его', 'ему', 'ому', 'ыми', 'ими', 'ией', 'ой', 'ей', 'ий', 'ый', 'ая', 'яя', 'ое', 'ее', 'ые', 'ие', 'ую', 'юю', 'ия', 'ья', 'ов', 'ев', 'ам', 'ям', 'ах', 'ях', 'ом', 'ем', 'ию', 'ью', 'а', 'я', 'о', 'е', 'ы', 'и', 'у', 'ю', 'ь', 'й'];
-  const norm = s => String(s || '').toLowerCase().replace(/ё/g, 'е');
+  const norm = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\b(?:h[ua]m+[ae]?r[a-z]*|hummer|hamer)\b/g, 'хаммер').replace(/(^|[^а-я])(?:хамм?[эе]р[а-я]*|хумм?ер[а-я]*|хамр[а-я]*)/g, '$1хаммер');
   const stem = w => { for (const s of SUF) if (w.endsWith(s) && w.length - s.length >= 3) return w.slice(0, -s.length); return w; };
   const words = s => norm(s).replace(/\([^)]*\)/g, m => ' ' + m.slice(1, -1) + ' ').replace(/[^a-zа-я0-9-]+/g, ' ').split(/\s+/).filter(w => w && !STOP.has(w)).map(stem);
   function lev1(a, b) {
@@ -181,6 +181,32 @@ const VP = (() => {
         }
       }
     }
+    /* список весов: «вес 20 40 60 80 100», «с весом 20, 40 и 60», «5 подходов по 12 на 20 40 60 80 100».
+       Это вес каждого подхода, а не пары «вес на повторы». */
+    const WMARK = /^(вес|веса|весом|весами|весе|весах)$/;
+    for (let i = 0; i < t.length; i++) {
+      const w = W(i), isW = WMARK.test(w), isNa = w === 'на';
+      if (!isW && !isNa) continue;
+      const vals = []; let j = i + 1, end = i;
+      while (j < t.length) {
+        const x = t[j];
+        if (x.k === 'n' && (!x.u || x.u === 'w')) { vals.push(x.v); end = j; j++; continue; }
+        if ((x.k === 'd' && x.raw !== '.' && x.raw !== '\n') || W(j) === 'и' || W(j) === 'потом' || W(j) === 'затем') { j++; continue; }
+        break;
+      }
+      if (vals.length < (isW ? 2 : 3) || !vals.every(v => v > 0 && v <= 600)) continue;
+      if (isNa) {
+        /* «на» — только если повторы уже названы («по 12», «12 повторений») и веса растут или все от 20 кг */
+        let k = i - 1, reps = false; while (k >= 0 && t[k].k !== 'w') { if (t[k].k === 'n' && t[k].u === 'r') reps = true; k--; }
+        if (k >= 0 && t[k].w === 'по' && t[k + 1] && t[k + 1].k === 'n') reps = true;
+        let kk = i - 1; while (kk >= 0 && t[kk].k !== 'w') kk--; if (!reps) { for (let q = kk + 1; q < i; q++) if (t[q].k === 'n' && t[q - 1] && t[q - 1].w === 'по') reps = true; }
+        const up = vals.every((v, q) => !q || v >= vals[q - 1]);
+        if (!reps || !(up || vals.every(v => v >= 20))) continue;
+      }
+      const from = W(i - 1) === 'с' || W(i - 1) === 'со' ? i - 1 : i;
+      t.splice(from, end - from + 1, {k: 'wl', v: vals, raw: t.slice(from, end + 1).map(x => x.raw).join(' ')});
+      i = from;
+    }
     /* предлоги перед числами — связки; служебные слова убираем */
     const out = [];
     for (let i = 0; i < t.length; i++) {
@@ -268,6 +294,7 @@ const VP = (() => {
       }
       if (!E) E = newE();
       E.src.push(x.raw);
+      if (x.k === 'wl') { closeG(); E.wl = (E.wl || []).concat(x.v); afterD = false; continue; }
       if (x.k === 'rir') { const tgt = g && g.nums.length ? g : E.groups[E.groups.length - 1]; if (tgt) tgt.rir = x.v; else E.rir = x.v; afterD = false; continue; }
       if (x.k === 'add') { closeG(); const last = E.groups[E.groups.length - 1]; if (last) last.add = (last.add || 0) + x.v; else E.groups.push({nums: [], add: x.v}); afterD = false; continue; }
       if (x.k === 'n') {
@@ -282,7 +309,7 @@ const VP = (() => {
     /* числа сказаны раньше названия: «три подхода по восемь подтягиваний» */
     for (let i = 0; i < ents.length - 1; i++) {
       const a = ents[i], b = ents[i + 1];
-      if (!a.names.length && a.groups.length && b.names.length) { b.groups = a.groups.concat(b.groups); b.src = a.src.concat(b.src); b.rir = b.rir || a.rir; ents.splice(i, 1); i--; }
+      if (!a.names.length && a.groups.length && b.names.length) { b.groups = a.groups.concat(b.groups); b.src = a.src.concat(b.src); b.rir = b.rir || a.rir; if (a.wl) b.wl = a.wl.concat(b.wl || []); ents.splice(i, 1); i--; }
     }
     /* название разорвано запятой: «жим лёжа, присед 140 на 3» — два упражнения */
     const outE = [];
@@ -319,6 +346,14 @@ const VP = (() => {
         if (r.s == null) { r.s = 1; r.fl.s = 'assumed'; }
       }
       for (const r of gs) { if (r.add) { r.s += r.add; delete r.fl.s; } }
+      /* список весов: по одному подходу на каждый вес с названными повторами */
+      if (e.wl && e.wl.length) {
+        const plain = gs.filter(r => r.w == null), keep = gs.filter(r => r.w != null);
+        const rr = (plain.find(r => r.r != null) || {}).r, ss = (plain.find(r => r.s != null && !r.fl.s) || {}).s;
+        const n = e.wl.length, odd = ss != null && ss !== n;
+        gs.length = 0; keep.forEach(r => gs.push(r));
+        e.wl.forEach(w => gs.push({w, r: rr == null ? null : rr, s: 1, rir: null, add: 0, fl: odd ? {s: 'wl'} : {}, wl: odd ? [ss, n] : null}));
+      }
       /* одинаковые подходы подряд складываем: «сто на пять, сто на пять» */
       const merged = [];
       for (const r of gs) { const p = merged[merged.length - 1]; if (p && p.w === r.w && p.r === r.r && p.r != null && p.rir === r.rir) { p.s += r.s; delete p.fl.s; } else merged.push(r); }
@@ -328,7 +363,7 @@ const VP = (() => {
         if (r.r == null) fl.r = 'missing';
         if (r.w == null) { if (kind !== 'bw' && kind !== 'core') fl.w = 'missing'; r.w = 0; }
         if (!ex) fl.ex = 'missing'; else if (!e.m.full && e.m.conf < 1) fl.ex = 'guess';
-        rows.push({ex: ex ? ex.id : '', sug: weak ? e.m.e.id : '', heard: name, src, w: r.w, r: r.r, s: r.s, rir: r.rir || null, fl, g: gi});
+        rows.push({ex: ex ? ex.id : '', sug: weak ? e.m.e.id : '', heard: name, src, w: r.w, r: r.r, s: r.s, rir: r.rir || null, fl, g: gi, wl: r.wl || null});
       }
     });
     return {rows, left, date: sp.date};
@@ -538,6 +573,8 @@ if (typeof document !== 'undefined') {
     if (G.idx.some(i => (rows[i].fl || {}).r === 'missing')) hints.push('Не услышал повторы.');
     if (G.idx.some(i => (rows[i].fl || {}).w === 'missing')) hints.push('Не услышал вес.');
     if (G.idx.some(i => (rows[i].fl || {}).s === 'assumed')) hints.push('Где подходы не назвал, поставил 1.');
+    const wlr = G.idx.map(i => rows[i]).find(r => r.wl);
+    if (wlr) hints.push('Ты назвал подходов: ' + wlr.wl[0] + ', а весов: ' + wlr.wl[1] + '. Поставил по одному подходу на каждый вес, проверь.');
     const inp = (i, f, mode) => { const r = rows[i], fl = r.fl || {}, v = r[f]; return '<input class="' + (fl[f] === 'missing' ? 'bad' : fl[f] ? 'guess' : '') + '" type="number" inputmode="' + mode + '" data-vi="' + i + '" data-vf="' + f + '" aria-label="' + ({w: 'Вес', r: 'Повторы', s: 'Подходы'})[f] + '" value="' + (v == null || (f === 'w' && !v && fl.w) ? '' : esc(v)) + '">'; };
     return '<div class="vcard">' +
       (r0.src ? '<div class="vsrc">Услышал: «' + esc(r0.src) + '»</div>' : '') +

@@ -1,6 +1,6 @@
 /* Офлайн-кэш приложения Gym. Префикс кэша trenirovki- оставлен ради совместимости со старыми версиями.
    При выкладке новой версии поменяй VERSION, иначе телефоны продолжат показывать старую. */
-const VERSION = '2.5.0';
+const VERSION = '2.6.0';
 const CACHE = 'trenirovki-' + VERSION;
 const ASSETS = [
   './', 'index.html', 'app.js', 'anatomy.js', 'data.js', 'features.js', 'voice.js', 'manifest.webmanifest',
@@ -26,6 +26,11 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  /* шрифт Manrope с Google Fonts: берём из кэша, чтобы без интернета вид не менялся */
+  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+    e.respondWith(caches.open(CACHE).then(c => c.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok || res.type === 'opaque') c.put(req, res.clone()); return res; }))).catch(() => fetch(req)));
+    return;
+  }
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
     e.respondWith(

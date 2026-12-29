@@ -1,7 +1,7 @@
 /* Gym: карта мышц и журнал. Данные хранятся только на устройстве (localStorage).
    Рисунок мышц: react-native-body-highlighter, (c) 2022 ELABBASSI Hicham, MIT. Полный текст лицензии в anatomy.js и index.html. */
 'use strict';
-const APP_VERSION = '2.5.0';
+const APP_VERSION = '2.6.0';
 
 /* ---------- helpers ---------- */
 const MG = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
@@ -17,9 +17,16 @@ const plural = (n, a, b, c) => { const m = Math.abs(n) % 10, h = Math.abs(n) % 1
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const UI = {
   gym: 'M6 7v10M18 7v10M3 9.5v5M21 9.5v5M6 12h12',
-  chev: 'M6 9l6 6 6-6'
+  chev: 'M6 9l6 6 6-6',
+  body: 'M12 3.2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM7 9.5l5-1 5 1M12 8.5V15M9 21.5l3-6.5 3 6.5M7 9.5l-1.5 5M17 9.5l1.5 5',
+  hist: 'M4 6.5h16v13.5H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4',
+  stats: 'M5 20v-8M12 20V5M19 20v-5',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  back: 'M15 18l-6-6 6-6',
+  plus: 'M12 5v14M5 12h14'
 };
 const ic = n => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="' + UI[n] + '"/></svg>';
+const TABS = [['map', 'Карта', 'body', 'Карта мышц'], ['hist', 'История', 'hist', 'История'], ['stats', 'Итоги', 'stats', 'Итоги'], ['more', 'Ещё', 'more', 'Ещё']];
 const chev = () => '<svg class="ic cv" viewBox="0 0 24 24" aria-hidden="true"><path d="' + UI.chev + '"/></svg>';
 
 /* ---------- muscles and exercises (перенесено из трекера «Привычки 2027») ---------- */
@@ -111,7 +118,7 @@ function save() {
 }
 
 /* ---------- state ---------- */
-const T = {sex: DB.profile.sex === 'f' ? 'f' : 'm', view: DB.ui.view === 'back' ? 'back' : 'front', mode: DB.ui.mode === 'vol' ? 'vol' : 'rec', sub:'map', flash:[], selM:null, sheet:null, imp:null};
+const T = {sex: DB.profile.sex === 'f' ? 'f' : 'm', view: DB.ui.view === 'back' ? 'back' : 'front', mode: DB.ui.mode === 'vol' ? 'vol' : 'rec', sub:'map', flash:[], selM:null, sheet:null, imp:null, day:null, dayView:'both', editId:null, histN:30};
 let flashT = 0, deferredInstall = null;
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
@@ -180,17 +187,23 @@ function mState() {
 const anatKey = (sex, view) => (sex === 'f' ? 'f' : 'm') + (view === 'front' ? 'f' : 'b');
 const viewsOf = m => ['front', 'back'].filter(v => ANAT[anatKey(T.sex, v)].p.some(p => p[0] === m));
 const zoneFill = s => T.mode === 'vol' ? {f:volColor(s.wf), o:1} : {f:LV[s.lvl].c, o:s.int};
-function bodySvg(st) {
-  const k = anatKey(T.sex, T.view), A = ANAT[k];
+/* o: {view, fill(m) -> {f, o}, cls, title} — для экрана тренировки рисуем другим цветом и без выделения */
+function bodySvg(st, o) {
+  o = o || {};
+  const view = o.view || T.view, k = anatKey(T.sex, view), A = ANAT[k], pre = (o.cls || 'm') + k;
   let z = '', defs = '';
   A.p.forEach(([id, d, clip], i) => {
     if (id[0] === '_') { z += '<path class="bn" d="' + d + '"/>'; return; }
-    const c = zoneFill(st[id]); let ca = '';
-    if (clip) { const [x, y, w, h] = clip.split(' '); defs += '<clipPath id="cl' + k + i + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"/></clipPath>'; ca = ' clip-path="url(#cl' + k + i + ')"'; }
-    z += '<path class="z' + (T.flash.includes(id) ? ' fl' : '') + (T.selM === id ? ' sel' : '') + '" data-m="' + id + '"' + ca + ' d="' + d + '" style="fill:' + c.f + ';fill-opacity:' + c.o.toFixed(2) + '"><title>' + esc(MUS[id]) + '</title></path>';
+    const c = o.fill ? o.fill(id) : zoneFill(st[id]); let ca = '';
+    if (clip) { const [x, y, w, h] = clip.split(' '); defs += '<clipPath id="cl' + pre + i + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"/></clipPath>'; ca = ' clip-path="url(#cl' + pre + i + ')"'; }
+    const sel = o.fill ? o.sel === id : T.selM === id;
+    z += '<path class="z' + (!o.fill && T.flash.includes(id) ? ' fl' : '') + (sel ? ' sel' : '') + (c.none ? ' zn' : '') + '" data-m="' + id + '"' + ca + ' d="' + d + '" style="' + (c.none ? '' : 'fill:' + c.f + ';fill-opacity:' + c.o.toFixed(2)) + '">' + (o.mini ? '' : '<title>' + esc(MUS[id]) + '</title>') + '</path>';
   });
-  return '<svg viewBox="' + A.vb + '" role="img" aria-label="Карта мышц, вид ' + (T.view === 'front' ? 'спереди' : 'сзади') + '">' + (defs ? '<defs>' + defs + '</defs>' : '') + '<path class="bo" d="' + A.o + '"/>' + z + '</svg>';
+  if (o.mini) return '<svg viewBox="' + A.vb + '" aria-hidden="true" focusable="false"><path class="bo" d="' + A.o + '"/>' + (defs ? '<defs>' + defs + '</defs>' : '') + z + '</svg>';
+  return '<svg viewBox="' + A.vb + '" role="img" aria-label="' + esc(o.title || 'Карта мышц') + ', вид ' + (view === 'front' ? 'спереди' : 'сзади') + '">' + (defs ? '<defs>' + defs + '</defs>' : '') + '<path class="bo" d="' + A.o + '"/>' + z + '</svg>';
 }
+/* общая карта: перед и зад рядом */
+const bothSvg = st => ['front', 'back'].map(v => '<div class="bfv">' + bodySvg(st, {view: v}) + '<small>' + (v === 'front' ? 'Спереди' : 'Сзади') + '</small></div>').join('');
 function legend() {
   if (T.mode === 'vol') return '<div class="vleg"><span>0</span><i style="background:linear-gradient(90deg,' + VOL.map(([p, c]) => hex(c) + ' ' + p * 100 + '%').join(',') + ')"></i><span>20+ подходов</span></div><p class="mutd" style="margin:6px 16px 0">Рабочие подходы на мышцу за 7 дней: основной мышце упражнения засчитывается целый подход, вспомогательной половина. Для роста мышц по исследованиям обычно хватает 10–20 подходов в неделю.</p>';
   return '<div class="tleg">' + Object.entries(LV).map(([k, v]) => '<div><i style="background:' + v.c + '"></i><span><b>' + v.t + '</b> · ' + v.d + '</span></div>').join('') + '</div><p class="mutd" style="margin:6px 16px 0">Цвет — оценка восстановления: ноги и спина восстанавливаются около 3 суток, грудь и широчайшие около 2, мелкие мышцы около полутора. Больше подходов удлиняет срок.</p>';
@@ -203,10 +216,13 @@ const card = (id, title, sub, body) => '<div class="card' + (isC(id) ? ' closed'
 const seg = (a, cur, opts) => '<div class="tseg">' + opts.map(([v, t]) => '<button data-a="' + a + '" data-v="' + v + '" class="' + (cur === v ? 'on' : '') + '" aria-pressed="' + (cur === v) + '">' + t + '</button>').join('') + '</div>';
 
 function render() {
-  $('hSmall').textContent = DB.profile.name ? 'Привет, ' + DB.profile.name : 'Карта мышц и журнал';
-  $('sub').innerHTML = [['map','Карта'],['hist','История'],['stats','Итоги'],['more','Ещё']].map(([v, t]) => '<button data-a="sub" data-v="' + v + '" class="' + (T.sub === v ? 'on' : '') + '" aria-pressed="' + (T.sub === v) + '">' + t + '</button>').join('');
+  $('hSmall').textContent = 'Gym' + (DB.profile.name ? ' · Привет, ' + DB.profile.name : '');
+  const tab = TABS.find(x => x[0] === T.sub) || TABS[0];
+  $('hTitle').textContent = tab[3];
+  $('tabs').innerHTML = TABS.map(([v, t, i]) => '<button data-a="sub" data-v="' + v + '" class="' + (T.sub === v ? 'act' : '') + '" aria-current="' + (T.sub === v ? 'page' : 'false') + '">' + ic(i) + '<span>' + t + '</span></button>').join('');
   const el = $('body');
   if (T.sub === 'hist') renderHist(el); else if (T.sub === 'stats') renderStats(el); else if (T.sub === 'more') renderMore(el); else renderMap(el);
+  if (T.day) renderDay();
 }
 
 function installNote() {
@@ -219,10 +235,11 @@ function installNote() {
 function renderMap(el) {
   const st = mState(), ws = DB.workouts, demoN = ws.filter(w => w.demo).length;
   const sum = {red:0, orange:0, green:0, gray:0}; for (const m in MUS) sum[st[m].lvl]++;
+  const tdD = ws.some(w => w.date === todayK()) ? dayData(todayK()) : null;
   el.innerHTML = installNote() +
-    '<div class="trow">' + seg('sex', T.sex, [['m','Мужчина'],['f','Женщина']]) + seg('view', T.view, [['front','Спереди'],['back','Сзади']]) + '</div>' +
+    (tdD ? '<button class="dcard today" data-a="day" data-d="' + tdD.date + '"><span class="dtx"><b>Сегодняшняя тренировка</b><span>' + esc(daySub(tdD)) + '</span></span><span class="go">Открыть' + chevR() + '</span></button>' : '') +
     '<div class="trow">' + seg('mode', T.mode, [['rec','Восстановление'],['vol','Нагрузка за 7 дней']]) + '</div>' +
-    '<div class="bodyw" id="bodyw">' + bodySvg(st) + '</div>' + legend() +
+    '<div class="bodyw" id="bodyw">' + bothSvg(st) + '</div>' + legend() +
     '<p class="mutd" style="margin:4px 16px 0">Нажми на мышцу, чтобы увидеть упражнения. Мелкие мышцы удобнее открыть из списка ниже.</p>' +
     (!ws.length ? '<div class="empty"><b>Пока нет ни одной тренировки.</b><span class="mutd" style="margin:0">Запиши первую, и мышцы на карте окрасятся.</span><div class="acts"><button class="btn" data-a="pick">Записать</button></div></div>' : '') +
     '<div class="sumrow">' + ['red','orange','green','gray'].map(l => '<div><i style="background:' + LV[l].c + '"></i><b>' + sum[l] + '</b><span>' + LV[l].t.toLowerCase() + '</span></div>').join('') + '</div>' +
@@ -230,15 +247,83 @@ function renderMap(el) {
     '<p class="foot">Рисунок мышц основан на открытом наборе react-native-body-highlighter (MIT).</p>';
 }
 
-function renderHist(el) {
-  const ws = [...DB.workouts].filter(w => okDate(w.date)).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
-  if (!ws.length) { el.innerHTML = '<div class="empty"><b>История пока пустая.</b><button class="btn" data-a="pick">Записать тренировку</button></div>'; return; }
-  let html = '', cur = '';
+/* ---------- тренировка одного дня: нагрузка на мышцы ---------- */
+const DAY_HI = 8; /* столько рабочих подходов на мышцу за тренировку — самый яркий цвет */
+function dayData(date) {
+  const ws = DB.workouts.filter(w => w.date === date).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  const eff = {}, by = {};
+  let sets = 0, vol = 0;
   for (const w of ws) {
-    if (w.date !== cur) { cur = w.date; const d = parse(cur); html += '<div class="hday">' + d.getDate() + ' ' + MG[d.getMonth()] + ', ' + ago(dayDiff(cur)) + '</div>'; }
-    html += wCard(w, null);
+    const cf = coefOf(w), R = rirOf(w.rir);
+    sets += +w.sets || 0;
+    if (+w.weight > 0 || +w.bw > 0) vol += (+w.sets || 0) * (+w.reps || 0) * (wKg(w) || 0);
+    for (const m in cf) { if (!MUS[m]) continue; const e = (+w.sets || 0) * cf[m] * R[2]; if (e <= 0) continue; eff[m] = (eff[m] || 0) + e; (by[m] || (by[m] = [])).push(w); }
   }
+  const exs = []; for (const w of ws) { let g = exs.find(x => x.ex === w.ex && x.name === w.name); if (!g) exs.push(g = {ex: w.ex, name: w.name || (exById(w.ex) || {}).name || 'Упражнение', ws: []}); g.ws.push(w); }
+  return {date, ws, eff, by, sets, vol: Math.round(vol), exs};
+}
+const dayFill = D => m => { const e = D.eff[m] || 0; return e > 0 ? {f: '#ff5b2e', o: .28 + .72 * Math.min(1, e / DAY_HI)} : {none: true}; };
+const dayTitle = k => { const d = parse(k), n = dayDiff(k); return d.getDate() + ' ' + MG[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '') + (n <= 1 ? ', ' + ago(n) : ', ' + DOW[d.getDay()]); };
+const DOW = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+const daySub = D => D.exs.length + ' ' + plural(D.exs.length, 'упражнение', 'упражнения', 'упражнений') + ' · ' + D.sets + ' ' + plural(D.sets, 'подход', 'подхода', 'подходов') + (D.vol ? ' · ' + fmt(D.vol) + ' кг' : '');
+const topMus = (D, n) => Object.entries(D.eff).sort((a, b) => b[1] - a[1]).slice(0, n).map(([m]) => SHORT[m] || MUS[m]);
+function renderHist(el) {
+  const days = [...new Set(DB.workouts.filter(w => okDate(w.date)).map(w => w.date))].sort().reverse();
+  if (!days.length) { el.innerHTML = '<div class="empty"><b>История пока пустая.</b><span class="mutd" style="margin:0">Каждая записанная тренировка появится здесь отдельной карточкой с человечком.</span><button class="btn" data-a="pick">Записать тренировку</button></div>'; return; }
+  let html = '', month = '';
+  for (const k of days.slice(0, T.histN)) {
+    const d = parse(k), mk = d.getFullYear() + '-' + d.getMonth();
+    if (mk !== month) { month = mk; html += '<div class="hday">' + MN[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '') + '</div>'; }
+    const D = dayData(k), f = dayFill(D);
+    html += '<button class="dcard" data-a="day" data-d="' + k + '"><span class="dmini">' + bodySvg(null, {view: 'front', fill: f, cls: 'h' + k.replace(/-/g, ''), mini: true}) + bodySvg(null, {view: 'back', fill: f, cls: 'h' + k.replace(/-/g, ''), mini: true}) + '</span>' +
+      '<span class="dtx"><b>' + esc(dayTitle(k)) + '</b><span>' + esc(daySub(D)) + '</span><small>' + esc(D.exs.slice(0, 3).map(x => x.name).join(', ') + (D.exs.length > 3 ? ' и ещё ' + (D.exs.length - 3) : '')) + '</small>' +
+      '<span class="dtags">' + topMus(D, 3).map(t => '<i>' + esc(t) + '</i>').join('') + '</span></span>' + chevR() + '</button>';
+  }
+  if (days.length > T.histN) html += '<div class="p16"><button class="btn gh" style="width:100%" data-a="histmore">Показать ещё</button></div>';
   el.innerHTML = html + '<div style="height:12px"></div>';
+}
+const MN = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const chevR = () => '<svg class="ic go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+const setTxt = w => (+w.bw > 0 ? 'свой вес' + (+w.weight > 0 ? ' + ' + fmt(w.weight) + ' кг' : '') : +w.weight > 0 ? fmt(w.weight) + ' кг' : 'без веса') + ' × ' + w.reps + (+w.sets > 1 ? ' × ' + w.sets + ' ' + plural(+w.sets, 'подход', 'подхода', 'подходов') : '');
+
+/* ---------- экран тренировки: выезжает справа ---------- */
+function openDay(k) {
+  if (!okDate(k)) return;
+  const was = T.day; T.day = k; T.daySel = null;
+  renderDay();
+  if (!was) { try { history.pushState({day: 1}, ''); } catch (e) {} }
+}
+function renderDay() {
+  const el = $('push'); if (!T.day) { el.hidden = true; el.innerHTML = ''; document.body.classList.remove('pushed'); return; }
+  const D = dayData(T.day);
+  if (!D.ws.length) { closeDay(); return; }
+  const f = dayFill(D), sel = T.daySel, y = el.hidden ? 0 : el.scrollTop;
+  const fig = v => '<div class="dfv"><div class="dfig" data-v="' + v + '">' + bodySvg(null, {view: v, fill: f, sel, cls: 'd', title: 'Нагрузка тренировки'}) + '</div><small>' + (v === 'front' ? 'Спереди' : 'Сзади') + '</small></div>';
+  const mus = Object.entries(D.eff).sort((a, b) => b[1] - a[1]);
+  el.innerHTML = '<header class="hd"><button class="back" data-a="dayback">' + ic('back') + 'История</button><div class="hr"><div><small>Тренировка</small><h1>' + esc(dayTitle(T.day)) + '</h1></div></div></header>' +
+    '<div class="dfigs">' + fig('front') + fig('back') + '</div>' +
+    '<div class="vleg"><span>1 подход</span><i style="background:linear-gradient(90deg,rgba(255,91,46,.28),#ff5b2e)"></i><span>' + DAY_HI + '+ на мышцу</span></div>' +
+    '<p class="mutd" style="margin:6px 16px 0">Здесь только эта тренировка. Нажми на мышцу, чтобы увидеть, какие упражнения её нагрузили. Общее восстановление на вкладке «Карта».</p>' +
+    '<div class="dstat"><div><b>' + D.exs.length + '</b><small>' + plural(D.exs.length, 'упражнение', 'упражнения', 'упражнений') + '</small></div><div><b>' + D.sets + '</b><small>' + plural(D.sets, 'подход', 'подхода', 'подходов') + '</small></div><div><b>' + (D.vol ? fmt(D.vol) : '—') + '</b><small>тоннаж, кг</small></div></div>' +
+    '<div class="grp"><div class="gt">Упражнения</div>' + D.exs.map(g => '<div class="dex"><div class="dexh"><b>' + esc(g.name) + '</b></div>' + g.ws.map(w => '<div class="dset"><span>' + esc(setTxt(w)) + '</span><button class="xs" data-a="wedit" data-id="' + esc(w.id) + '">Изменить</button><button class="xs" data-a="wdel" data-id="' + esc(w.id) + '">Удалить</button></div>').join('') + '</div>').join('') + '</div>' +
+    '<div class="grp"><div class="gt">Мышцы в этой тренировке</div>' + mus.map(([m, e]) => '<button class="mrow" data-a="daymus" data-m="' + m + '"><span class="mn">' + esc(MUS[m]) + '</span><span class="pb"><i style="width:' + Math.round(Math.min(1, e / DAY_HI) * 100) + '%"></i></span><b>' + fmt(Math.round(e * 2) / 2) + ' п.</b></button>').join('') + '</div>' +
+    '<div class="p16"><button class="btn gh" style="width:100%" data-a="dayadd">+ Добавить упражнение в этот день</button></div><div style="height:24px"></div>';
+  el.hidden = false; document.body.classList.add('pushed');
+  if (y) el.scrollTop = y;
+}
+function closeDay() {
+  if (!T.day) return;
+  T.day = null; T.daySel = null; renderDay();
+  if (history.state && history.state.day) history.back();
+}
+function openDayMuscle(m) {
+  if (!T.day || !MUS[m]) return;
+  const D = dayData(T.day), ws = D.by[m] || [];
+  T.daySel = m; renderDay();
+  openSheet('<h3>' + esc(MUS[m]) + '</h3>' +
+    (ws.length ? '<p class="mutd" style="margin:0">В этой тренировке: ' + fmt(Math.round((D.eff[m] || 0) * 2) / 2) + ' ' + plural(Math.round(D.eff[m] || 0), 'рабочий подход', 'рабочих подхода', 'рабочих подходов') + ' на эту мышцу.</p>' + ws.map(w => wCard(w, m)).join('')
+      : '<p class="mutd" style="margin:0">В этой тренировке эта мышца не работала.</p>') +
+    '<button class="btn gh" data-a="close">Закрыть</button>', 'dmus');
 }
 const wCard = (w, me) => { const sp = splitOf(w); return '<div class="wk"><div class="t"><b>' + esc(w.name || (exById(w.ex) || {}).name || 'Упражнение') + '</b><button class="xs" data-a="wdel" data-id="' + esc(w.id) + '">Удалить</button></div><span class="mutd" style="margin:0">' + esc(w.sets) + ' × ' + esc(w.reps) + (+w.bw > 0 ? ' · свой вес' + (+w.weight > 0 ? ' + ' + esc(fmt(w.weight)) + ' кг' : '') : +w.weight > 0 ? ' × ' + esc(fmt(w.weight)) + ' кг' : '') + '</span><div class="tags">' + Object.entries(sp).filter(([k]) => SHORT[k]).sort((a, b) => b[1] - a[1]).map(([k, v]) => '<span class="' + (k === me ? 'me' : '') + '">' + esc(SHORT[k]) + ' ' + v + '%</span>').join('') + '</div></div>'; };
 
@@ -276,16 +361,17 @@ function openSheet(html, type) {
 }
 function hideSheet() {
   if (!T.sheet) return;
-  T.sheet = null; T.imp = null;
+  T.sheet = null; T.imp = null; T.editId = null;
   $('sheet').classList.remove('open'); $('sheet').setAttribute('aria-hidden', 'true');
-  if (T.selM) { T.selM = null; const bw = $('bodyw'); if (bw) bw.innerHTML = bodySvg(mState()); }
+  if (T.day && T.daySel) { T.daySel = null; renderDay(); }
+  if (T.selM) { T.selM = null; const bw = $('bodyw'); if (bw) bw.innerHTML = bothSvg(mState()); }
 }
 function closeSheet() {
   if (!T.sheet) return;
   hideSheet();
   if (history.state && history.state.sheet) history.back();
 }
-window.addEventListener('popstate', () => { if (T.sheet) hideSheet(); });
+window.addEventListener('popstate', () => { if (T.sheet) hideSheet(); else if (T.day) { T.day = null; T.daySel = null; renderDay(); } });
 
 function openMuscle(m) {
   if (!MUS[m]) return;
@@ -294,11 +380,10 @@ function openMuscle(m) {
   let exs = EXERCISES.filter(e => e.m[m] >= .5); if (!exs.length) exs = EXERCISES.filter(e => e.m[m] > 0);
   exs = exs.sort((a, b) => b.m[m] - a.m[m] || b.split[m] - a.split[m]).slice(0, 10);
   const ld = s.last ? parse(s.last) : null, vs = viewsOf(m);
-  const bw = $('bodyw'); if (bw) bw.innerHTML = bodySvg(st);
+  const bw = $('bodyw'); if (bw) bw.innerHTML = bothSvg(st);
   openSheet('<div class="shh"><span class="d" style="background:' + c.f + '">' + ic('gym') + '</span><div><h3>' + MUS[m] + '</h3><span class="stb" style="--c:' + L.c + '">' + L.t + '</span></div></div>' +
     '<div class="stats"><div><b>' + (ld ? ago(s.days) : '—') + '</b><small>последняя нагрузка</small></div><div><b>' + fmt(Math.round(s.load)) + '</b><small>объём в тот день</small></div><div><b>' + fmt(Math.round(s.wk * 2) / 2) + '</b><small>подходов за 7 дней</small></div></div>' +
     '<p class="mutd" style="margin:0">' + (ld ? 'Последний раз: ' + ld.getDate() + ' ' + MG[ld.getMonth()] + '. ' + (s.left > 0 ? 'По оценке восстановится примерно через ' + s.left + ' ' + plural(s.left, 'час', 'часа', 'часов') + '. ' : 'По оценке уже восстановилась. ') : 'Нагрузки на эту мышцу пока не было. ') + 'За неделю: ' + wkZone(s.wk) + '. ' + (vs.length ? 'На карте видна ' + (vs.length === 2 ? 'спереди и сзади' : vs[0] === 'front' ? 'спереди' : 'сзади') + '.' : 'На этом рисунке её не видно, она только в списке.') + '</p>' +
-    (vs.length && !vs.includes(T.view) ? '<button class="btn gh" data-a="showon" data-v="' + vs[0] + '">Показать на карте ' + (vs[0] === 'front' ? 'спереди' : 'сзади') + '</button>' : '') +
     '<div><div class="mutd" style="margin:0 0 6px;font-weight:700">Упражнения</div><div class="exl">' + (exs.length ? exs.map(e => '<div class="ex"><b>' + esc(e.name) + '</b><span class="sp">' + splitTxt(e.split, m) + '</span><button data-a="log" data-ex="' + e.id + '">Записать</button></div>').join('') : '<p class="mutd">В справочнике пока нет упражнений на эту мышцу.</p>') + '</div></div>' +
     (s.hist.length ? '<div><div class="mutd" style="margin:0 0 6px;font-weight:700">Последние тренировки</div>' + s.hist.slice(0, 5).map(w => { const d = parse(w.date); return '<div class="hday" style="padding:6px 2px 4px">' + d.getDate() + ' ' + MG[d.getMonth()] + '</div>' + wCard(w, m); }).join('') + '</div>' : ''), 'mus');
 }
@@ -314,15 +399,18 @@ const pkRows = (list, q) => {
   const cats = [...new Set(list.map(e => e.cat))];
   return cats.map(c => '<div class="mutd" style="margin:8px 2px 0;font-weight:800">' + esc(c) + '</div>' + list.filter(e => e.cat === c).map(pkRow).join('')).join('');
 };
-function openLog(exId) {
+function openLog(exId, editId) {
+  if (editId) T.editId = editId;
+  const ed = T.editId ? DB.workouts.find(w => w.id === T.editId) : null;
   const e = exById(exId) || EXERCISES[0];
-  const prev = DB.workouts.filter(w => w.ex === e.id).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0))[0];
+  const prev = ed || DB.workouts.filter(w => w.ex === e.id).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0))[0];
   const stp = (id, label, v, st) => '<div class="frow"><span>' + label + '</span><div class="stp"><button data-a="step" data-f="' + id + '" data-n="-' + st + '" aria-label="Меньше">−</button><input type="number" inputmode="decimal" id="' + id + '" value="' + v + '" aria-label="' + label + '"><button data-a="step" data-f="' + id + '" data-n="' + st + '" aria-label="Больше">+</button></div></div>';
   const rir = prev && prev.rir ? prev.rir : '12', tech = techOf(e.id), best = typeof bestOf === 'function' ? bestOf(e.id) : null;
-  openSheet('<h3>Запись тренировки</h3><div class="f">Упражнение<button class="vexb" data-a="wexpick"><span>' + esc(e.name) + '</span>' + chev() + '</button><input type="hidden" id="wEx" value="' + e.id + '"></div>' +
+  const dDef = ed ? ed.date : T.logDate && okDate(T.logDate) ? T.logDate : todayK();
+  openSheet('<h3>' + (ed ? 'Изменить запись' : 'Запись тренировки') + '</h3><div class="f">Упражнение<button class="vexb" data-a="wexpick"><span>' + esc(e.name) + '</span>' + chev() + '</button><input type="hidden" id="wEx" value="' + e.id + '"></div>' +
     (tech ? '<details class="tech"><summary>Техника и частые ошибки</summary><ol class="steps">' + tech.s.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol><p class="mutd" style="margin:6px 0 0"><b>Ошибки:</b> ' + tech.e.map(esc).join('; ') + '.</p></details>' : '') +
     '<div class="fbox">' + stp('wSets', 'Подходы', prev ? prev.sets : 3, 1) + stp('wReps', 'Повторения', prev ? prev.reps : 8, 1) + stp('wWeight', e.bw ? 'Доп. вес, кг' : 'Вес, кг', prev ? prev.weight : 0, 2.5) + '</div>' +
-    '<label class="f">Дата<input type="date" id="wDate" value="' + todayK() + '" max="' + todayK() + '"></label>' +
+    '<label class="f">Дата<input type="date" id="wDate" value="' + dDef + '" max="' + todayK() + '"></label>' +
     '<div><div class="mutd" style="margin:0 0 6px;font-weight:700">Куда пойдёт нагрузка</div><div id="wPrev"></div></div>' +
     '<p class="mutd" style="margin:0">' + (e.bw ? 'Упражнение с собственным весом: в объём идёт ' + Math.round(e.bw * 100) + '% твоего веса (' + fmt(bodyKg()) + ' кг, меняется в «Ещё → Профиль») плюс доп. вес.' : '') + (best ? ' Твой рекорд: ' + fmt(best.w) + ' кг × ' + best.r + ', расчётный максимум ' + fmt(best.e) + ' кг.' : '') + '</p>' +
     '<div class="acts"><button class="btn gh" data-a="close">Отмена</button><button class="btn" data-a="wsave">Сохранить</button></div>', 'log');
@@ -344,13 +432,24 @@ function saveWorkout() {
   let date = $('wDate').value;
   if (!(sets >= 1) || !(reps >= 1)) { toast('Нужно хотя бы 1 подход и 1 повторение'); return; }
   if (!okDate(date) || date > todayK()) date = todayK();
+  const old = T.editId ? DB.workouts.find(x => x.id === T.editId) : null;
+  if (old) {
+    const before = {...old};
+    Object.assign(old, {date, ex:e.id, name:e.name, sets, reps, weight, split:{...e.split}, m:{...e.m}, bw:e.bw || 0, bwKg:e.bw ? (old.ex === e.id && old.bwKg ? old.bwKg : bodyKg()) : 0});
+    save(); T.editId = null; hideSheet(); if (history.state && history.state.sheet) history.back();
+    if (T.day && T.day !== date && !DB.workouts.some(x => x.date === T.day)) T.day = date;
+    render(); renderDay();
+    toast('Запись изменена', 'Отменить', () => { const x = DB.workouts.find(y => y.id === before.id); if (x) Object.assign(x, before); save(); render(); renderDay(); });
+    return;
+  }
   const w = {id:'w' + uid(), date, ex:e.id, name:e.name, sets, reps, weight, split:{...e.split}, m:{...e.m}, rir:curRir(), bw:e.bw || 0, bwKg:e.bw ? bodyKg() : 0, createdAt:Date.now()};
   const pr = prCheck(w);
   DB.workouts.push(w); save();
   hideSheet(); if (history.state && history.state.sheet) history.back();
+  T.logDate = null;
+  if (T.day) { if (T.day !== w.date) T.day = w.date; render(); renderDay(); toast('Записано: ' + e.name, 'Отменить', () => { DB.workouts = DB.workouts.filter(x => x.id !== w.id); save(); render(); renderDay(); }); afterSave(w, pr); return; }
   T.sub = 'map'; T.flash = Object.keys(e.split);
   const top = Object.entries(e.split).sort((a, b) => b[1] - a[1])[0][0], vs = viewsOf(top);
-  if (vs.length && !vs.includes(T.view)) setView(vs[0]);
   render(); window.scrollTo({top:0, behavior:'smooth'});
   clearTimeout(flashT); flashT = setTimeout(() => { T.flash = []; }, 1600);
   toast('Записано: ' + e.name, 'Отменить', () => { DB.workouts = DB.workouts.filter(x => x.id !== w.id); save(); render(); });
@@ -451,18 +550,26 @@ function arm(b, text) { if (b.dataset.armed) return true; b.dataset.armed = '1';
 document.addEventListener('click', ev => {
   const zone = ev.target.closest('#bodyw [data-m]');
   if (zone) { openMuscle(zone.dataset.m); return; }
+  const dz = ev.target.closest('.dfig [data-m]');
+  if (dz) { openDayMuscle(dz.dataset.m); return; }
   const b = ev.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a;
   switch (a) {
     case 'close': closeSheet(); break;
-    case 'sub': T.sub = b.dataset.v; render(); window.scrollTo(0, 0); break;
+    case 'sub': if (T.day) closeDay(); T.sub = b.dataset.v; render(); window.scrollTo(0, 0); break;
+    case 'day': openDay(b.dataset.d); break;
+    case 'dayback': closeDay(); break;
+    case 'daymus': openDayMuscle(b.dataset.m); break;
+    case 'dayadd': T.logDate = T.day; openPicker(''); break;
+    case 'histmore': T.histN += 30; render(); break;
+    case 'wedit': { const w = DB.workouts.find(x => x.id === b.dataset.id); if (w) openLog(w.ex, w.id); break; }
     case 'sex': setSex(b.dataset.v); render(); break;
     case 'view': setView(b.dataset.v); render(); break;
     case 'mode': T.mode = b.dataset.v; DB.ui.mode = T.mode; save(); render(); break;
     case 'sec': { const s = new Set(DB.ui.closed || []); s.has(b.dataset.s) ? s.delete(b.dataset.s) : s.add(b.dataset.s); DB.ui.closed = [...s]; save(); const c = b.closest('.card'); c.classList.toggle('closed', isC(b.dataset.s)); b.setAttribute('aria-expanded', String(!isC(b.dataset.s))); break; }
     case 'showon': setView(b.dataset.v); closeSheet(); T.sub = 'map'; render(); break;
     case 'mus': openMuscle(b.dataset.m); break;
-    case 'pick': openPicker(''); break;
+    case 'pick': T.logDate = null; openPicker(''); break;
     case 'log': openLog(b.dataset.ex); break;
     case 'step': { const i = $(b.dataset.f); if (!i) return; const v = num(b.dataset.f) + Number(b.dataset.n); i.value = Math.max(0, Math.round(v * 10) / 10); logPreview(); break; }
     case 'wsave': saveWorkout(); break;
@@ -470,9 +577,9 @@ document.addEventListener('click', ev => {
       if (!arm(b, 'Точно?')) return;
       const id = b.dataset.id, i = DB.workouts.findIndex(x => x.id === id); if (i < 0) return;
       const [w] = DB.workouts.splice(i, 1); save();
-      if (T.sheet === 'mus') closeSheet();
-      render();
-      toast('Удалено: ' + (w.name || 'тренировка'), 'Отменить', () => { DB.workouts.push(w); save(); render(); });
+      if (T.sheet === 'mus' || T.sheet === 'dmus') closeSheet();
+      render(); renderDay();
+      toast('Удалено: ' + (w.name || 'тренировка'), 'Отменить', () => { DB.workouts.push(w); save(); render(); if (T.day) renderDay(); });
       break;
     }
     case 'welcome': {
@@ -512,7 +619,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'pName') { DB.profile.name = e.target.value.trim().slice(0, 30); save(); $('hSmall').textContent = DB.profile.name ? 'Привет, ' + DB.profile.name : 'Карта мышц и журнал'; }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && T.sheet) closeSheet();
+  if (e.key === 'Escape') { if (T.sheet) closeSheet(); else if (T.day) closeDay(); }
   if (e.key === 'Enter' && e.target.id === 'pName') e.target.blur();
   if (e.key === 'Enter' && e.target.id === 'wName') { e.preventDefault(); e.target.blur(); }
 });
@@ -530,6 +637,22 @@ $('fileIn').addEventListener('change', e => {
   pn.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); pn.style.transform = 'translateY(' + dy + 'px)'; });
   const end = () => { if (y0 == null) return; y0 = null; pn.classList.remove('drag'); pn.style.transform = ''; if (dy > 90) closeSheet(); };
   pn.addEventListener('pointerup', end); pn.addEventListener('pointercancel', end);
+})();
+
+/* свайп влево-вправо по экрану листает вкладки, как в «Привычках 2027»; на экране тренировки свайп вправо — назад */
+(() => {
+  let x0 = null, y0 = 0, t0 = 0, tgt = null;
+  const skip = el => el.closest('input,textarea,select,.xchips,.chart,.sheet,.toast,.tabs,[data-noswipe]');
+  document.addEventListener('touchstart', e => { if (e.touches.length !== 1 || T.sheet || skip(e.target)) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); tgt = e.target; }, {passive: true});
+  document.addEventListener('touchend', e => {
+    if (x0 == null) return;
+    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * .6 || Date.now() - t0 > 700) return;
+    if (T.day) { if (dx > 0) closeDay(); return; }
+    const i = TABS.findIndex(x => x[0] === T.sub), j = i + (dx < 0 ? 1 : -1);
+    if (j < 0 || j >= TABS.length) return;
+    T.sub = TABS[j][0]; render(); window.scrollTo(0, 0);
+  }, {passive: true});
 })();
 
 /* ---------- install and offline ---------- */
@@ -553,9 +676,9 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     const reloadNow = () => { if (reloading) return; reloading = true; location.reload(); };
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (reloading || !hadController) return;
-      if (!T.sheet && document.visibilityState === 'visible' && performance.now() < 8000) reloadNow(); else pending = true;
+      if (!T.sheet && !T.day && document.visibilityState === 'visible' && performance.now() < 8000) reloadNow(); else pending = true;
     });
-    document.addEventListener('visibilitychange', () => { if (pending && document.visibilityState === 'visible' && !T.sheet) reloadNow(); });
+    document.addEventListener('visibilitychange', () => { if (pending && document.visibilityState === 'visible' && !T.sheet && !T.day) reloadNow(); });
   });
 }
 
